@@ -474,10 +474,12 @@ export default function LmDashboardPage({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Policy Number</th>
+                <th>Policy Name</th>
                 <th>Customer Name</th>
                 <th>Policy Type</th>
                 <th className="num-col">Premium</th>
+                <th className="num-col">Comm. %</th>
+                <th className="num-col">Commission</th>
                 <th>Business Date</th>
                 <th>Mobile</th>
                 <th className="action-col">Actions</th>
@@ -486,51 +488,70 @@ export default function LmDashboardPage({
             <tbody>
               {businesses.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="table-empty">
+                  <td colSpan={9} className="table-empty">
                     No business records for {lm.name} in {data.financialYear}.
                   </td>
                 </tr>
               ) : (
-                businesses.map((biz) => (
-                  <tr key={biz._id}>
-                    <td>
-                      <span className="code-badge">{biz.policyNumber}</span>
-                    </td>
-                    <td>
-                      <strong>{biz.customerName}</strong>
-                    </td>
-                    <td>
-                      <span className="badge badge-navy">{biz.policyType}</span>
-                    </td>
-                    <td className="num-col">
-                      {formatCurrencyInr(biz.premium)}
-                    </td>
-                    <td>{formatDateIn(biz.businessDate || biz.createdAt)}</td>
-                    <td>{biz.mobileNumber || '—'}</td>
-                    <td className="action-col">
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn-edit"
-                          onClick={() => onEditBusiness(biz)}
-                          aria-label={`Edit ${biz.policyNumber}`}
-                        >
-                          <Pencil size={14} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-delete"
-                          onClick={() => onDeleteBusiness(biz)}
-                          aria-label={`Delete ${biz.policyNumber}`}
-                        >
-                          <Trash2 size={14} />
-                          <span>Delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                businesses.map((biz) => {
+                  const hasCommissionPct =
+                    biz.commissionPercentage !== undefined &&
+                    biz.commissionPercentage !== null;
+                  const hasCommissionAmt =
+                    biz.commissionAmount !== undefined &&
+                    biz.commissionAmount !== null;
+                  const policyLabel =
+                    biz.policyName || biz.policyNumber || '—';
+
+                  return (
+                    <tr key={biz._id}>
+                      <td>
+                        <strong>{policyLabel}</strong>
+                      </td>
+                      <td>{biz.customerName}</td>
+                      <td>
+                        <span className="badge badge-navy">
+                          {biz.policyType}
+                        </span>
+                      </td>
+                      <td className="num-col">
+                        {formatCurrencyInr(biz.premium)}
+                      </td>
+                      <td className="num-col">
+                        {hasCommissionPct ? `${biz.commissionPercentage}%` : '—'}
+                      </td>
+                      <td className="num-col">
+                        {hasCommissionAmt
+                          ? formatCurrencyInr(biz.commissionAmount)
+                          : '—'}
+                      </td>
+                      <td>{formatDateIn(biz.businessDate || biz.createdAt)}</td>
+                      <td>{biz.mobileNumber || '—'}</td>
+                      <td className="action-col">
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="btn-edit"
+                            onClick={() => onEditBusiness(biz)}
+                            aria-label={`Edit ${policyLabel}`}
+                          >
+                            <Pencil size={14} />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-delete"
+                            onClick={() => onDeleteBusiness(biz)}
+                            aria-label={`Delete ${policyLabel}`}
+                          >
+                            <Trash2 size={14} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -544,6 +565,14 @@ export default function LmDashboardPage({
           ) : (
             businesses.map((biz) => {
               const isExpanded = Boolean(expandedBizIds[biz._id]);
+              const hasCommissionPct =
+                biz.commissionPercentage !== undefined &&
+                biz.commissionPercentage !== null;
+              const hasCommissionAmt =
+                biz.commissionAmount !== undefined &&
+                biz.commissionAmount !== null;
+              const policyLabel = biz.policyName || biz.policyNumber || '—';
+
               return (
                 <div key={biz._id} className="mobile-expand-card">
                   <button
@@ -562,7 +591,7 @@ export default function LmDashboardPage({
                         {biz.customerName}
                       </strong>
                       <div className="mobile-list-meta">
-                        <span className="code-badge">{biz.policyNumber}</span>
+                        <span className="policy-name-pill">{policyLabel}</span>
                         <span className="badge badge-navy">
                           {biz.policyType}
                         </span>
@@ -587,6 +616,17 @@ export default function LmDashboardPage({
                   {isExpanded && (
                     <div className="mobile-expand-details">
                       <div className="mobile-detail-rows">
+                        <div className="mobile-detail-row">
+                          <span>LM Commission</span>
+                          <strong>
+                            {hasCommissionPct
+                              ? `${biz.commissionPercentage}%`
+                              : '—'}
+                            {hasCommissionAmt
+                              ? ` (${formatCurrencyInr(biz.commissionAmount)})`
+                              : ''}
+                          </strong>
+                        </div>
                         <div className="mobile-detail-row">
                           <span>Mobile</span>
                           <strong>{biz.mobileNumber || '—'}</strong>

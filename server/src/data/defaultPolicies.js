@@ -1,0 +1,25 @@
+const DEFAULT_POLICIES = [
+  { policyName: 'Smart Platina Advantage', policyType: 'Non Par', commissionPercentage: 30 },
+  { policyName: 'Smart Platina Supreme', policyType: 'Non Par', commissionPercentage: 30 },
+  { policyName: 'Smart Platina Plus', policyType: 'Non Par', commissionPercentage: 30 },
+  { policyName: 'Smart Samriddhi', policyType: 'Non Par', commissionPercentage: 30 },
+  { policyName: 'Smart Platina Young Achiever', policyType: 'Non Par', commissionPercentage: 30 },
+  { policyName: 'Smart Bachat Plus', policyType: 'Par', commissionPercentage: 30 },
+  { policyName: 'Smart Money Back Gold Plus', policyType: 'Par', commissionPercentage: 30 },
+  { policyName: 'Smart Life Time Saver', policyType: 'Par', commissionPercentage: 30 },
+  { policyName: 'Smart Future Star', policyType: 'Par', commissionPercentage: 30 },
+  { policyName: 'Smart Money Saver', policyType: 'Par', commissionPercentage: 30 },
+  { policyName: 'Smart Shield Premier', policyType: 'Protection', commissionPercentage: 25 },
+  { policyName: 'Smart Shield Plus', policyType: 'Protection', commissionPercentage: 25 },
+  { policyName: 'Saral Jeevan Bima', policyType: 'Protection', commissionPercentage: 30 },
+  { policyName: 'Smart Swadhan Neo', policyType: 'Protection', commissionPercentage: 15 },
+  { policyName: 'Smart Swadhan Supreme', policyType: 'Protection', commissionPercentage: 30 },
+  { policyName: 'Saral Swadhan Supreme', policyType: 'Protection', commissionPercentage: 30 },
+  { policyName: 'Smart Fortune Builder', policyType: 'ULIP', commissionPercentage: 10 },
+  { policyName: 'Smart Elite Plus', policyType: 'ULIP', commissionPercentage: 2.5 },
+  { policyName: 'Smart Privilege Plus', policyType: 'ULIP', commissionPercentage: 2.5 },
+  { policyName: 'Smart Scholar Plus', policyType: 'ULIP', commissionPercentage: 5.5 },
+  { policyName: 'Retire Smart Plus', policyType: 'ULIP', commissionPercentage: 5 },
+];
+
+module.exports = { DEFAULT_POLICIES };

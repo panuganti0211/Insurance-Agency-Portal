@@ -53,6 +53,7 @@ export default function BusinessesPage({
       }
       return [
         biz.customerName,
+        biz.policyName,
         biz.policyNumber,
         biz.policyType,
         biz.mobileNumber,
@@ -98,7 +99,7 @@ export default function BusinessesPage({
             <input
               type="search"
               className="search-input"
-              placeholder="Search customer, policy number, or LM..."
+              placeholder="Search customer, policy name, or LM..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -140,11 +141,13 @@ export default function BusinessesPage({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Policy Number</th>
+                    <th>Policy Name</th>
                     <th>Customer Name</th>
                     <th>LM</th>
                     <th>Policy Type</th>
                     <th className="num-col">Premium</th>
+                    <th className="num-col">Comm. %</th>
+                    <th className="num-col">Commission</th>
                     <th>Business Date</th>
                     <th>Mobile</th>
                     <th className="action-col">Actions</th>
@@ -153,65 +156,84 @@ export default function BusinessesPage({
                 <tbody>
                   {filteredBusinesses.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="table-empty">
+                      <td colSpan={10} className="table-empty">
                         No business records match your filters.
                       </td>
                     </tr>
                   ) : (
-                    filteredBusinesses.map((biz) => (
-                      <tr key={biz._id}>
-                        <td>
-                          <span className="code-badge">{biz.policyNumber}</span>
-                        </td>
-                        <td>
-                          <strong>{biz.customerName}</strong>
-                        </td>
-                        <td>
-                          {biz.lmId ? (
-                            <Link
-                              to={`/lms/${biz.lmId._id}`}
-                              className="table-link"
-                            >
-                              {biz.lmId.name} ({biz.lmId.iaCode})
-                            </Link>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td>
-                          <span className="badge badge-navy">
-                            {biz.policyType}
-                          </span>
-                        </td>
-                        <td className="num-col">
-                          {formatCurrencyInr(biz.premium)}
-                        </td>
-                        <td>
-                          {formatDateIn(biz.businessDate || biz.createdAt)}
-                        </td>
-                        <td>{biz.mobileNumber || '—'}</td>
-                        <td className="action-col">
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn-edit"
-                              onClick={() => onEditBusiness(biz)}
-                            >
-                              <Pencil size={14} />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-delete"
-                              onClick={() => onDeleteBusiness(biz)}
-                            >
-                              <Trash2 size={14} />
-                              <span>Delete</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                    filteredBusinesses.map((biz) => {
+                      const hasCommissionPct =
+                        biz.commissionPercentage !== undefined &&
+                        biz.commissionPercentage !== null;
+                      const hasCommissionAmt =
+                        biz.commissionAmount !== undefined &&
+                        biz.commissionAmount !== null;
+                      const policyLabel =
+                        biz.policyName || biz.policyNumber || '—';
+
+                      return (
+                        <tr key={biz._id}>
+                          <td>
+                            <strong>{policyLabel}</strong>
+                          </td>
+                          <td>{biz.customerName}</td>
+                          <td>
+                            {biz.lmId ? (
+                              <Link
+                                to={`/lms/${biz.lmId._id}`}
+                                className="table-link"
+                              >
+                                {biz.lmId.name} ({biz.lmId.iaCode})
+                              </Link>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td>
+                            <span className="badge badge-navy">
+                              {biz.policyType}
+                            </span>
+                          </td>
+                          <td className="num-col">
+                            {formatCurrencyInr(biz.premium)}
+                          </td>
+                          <td className="num-col">
+                            {hasCommissionPct
+                              ? `${biz.commissionPercentage}%`
+                              : '—'}
+                          </td>
+                          <td className="num-col">
+                            {hasCommissionAmt
+                              ? formatCurrencyInr(biz.commissionAmount)
+                              : '—'}
+                          </td>
+                          <td>
+                            {formatDateIn(biz.businessDate || biz.createdAt)}
+                          </td>
+                          <td>{biz.mobileNumber || '—'}</td>
+                          <td className="action-col">
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="btn-edit"
+                                onClick={() => onEditBusiness(biz)}
+                              >
+                                <Pencil size={14} />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-delete"
+                                onClick={() => onDeleteBusiness(biz)}
+                              >
+                                <Trash2 size={14} />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -225,6 +247,15 @@ export default function BusinessesPage({
               ) : (
                 filteredBusinesses.map((biz) => {
                   const isExpanded = Boolean(expandedIds[biz._id]);
+                  const hasCommissionPct =
+                    biz.commissionPercentage !== undefined &&
+                    biz.commissionPercentage !== null;
+                  const hasCommissionAmt =
+                    biz.commissionAmount !== undefined &&
+                    biz.commissionAmount !== null;
+                  const policyLabel =
+                    biz.policyName || biz.policyNumber || '—';
+
                   return (
                     <div key={biz._id} className="mobile-expand-card">
                       <button
@@ -238,8 +269,8 @@ export default function BusinessesPage({
                             {biz.customerName}
                           </strong>
                           <div className="mobile-list-meta">
-                            <span className="code-badge">
-                              {biz.policyNumber}
+                            <span className="policy-name-pill">
+                              {policyLabel}
                             </span>
                             <span className="badge badge-navy">
                               {biz.policyType}
@@ -266,6 +297,17 @@ export default function BusinessesPage({
                       {isExpanded && (
                         <div className="mobile-expand-details">
                           <div className="mobile-detail-rows">
+                            <div className="mobile-detail-row">
+                              <span>LM Commission</span>
+                              <strong>
+                                {hasCommissionPct
+                                  ? `${biz.commissionPercentage}%`
+                                  : '—'}
+                                {hasCommissionAmt
+                                  ? ` (${formatCurrencyInr(biz.commissionAmount)})`
+                                  : ''}
+                              </strong>
+                            </div>
                             <div className="mobile-detail-row">
                               <span>Life Mitra</span>
                               {biz.lmId ? (

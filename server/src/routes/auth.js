@@ -318,7 +318,16 @@ router.post('/logout', (req, res, next) => {
       if (destroyErr) {
         return next(destroyErr);
       }
-      res.clearCookie('connect.sid');
+      const cookieSecure = process.env.COOKIE_SECURE
+        ? process.env.COOKIE_SECURE === 'true'
+        : process.env.NODE_ENV === 'production';
+      const cookieSameSite =
+        process.env.COOKIE_SAME_SITE || (cookieSecure ? 'none' : 'lax');
+      res.clearCookie('connect.sid', {
+        httpOnly: true,
+        sameSite: cookieSameSite,
+        secure: cookieSecure,
+      });
       return res.json({ success: true });
     });
   });

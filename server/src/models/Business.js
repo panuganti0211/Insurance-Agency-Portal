@@ -15,6 +15,15 @@ const businessSchema = new mongoose.Schema(
       ref: 'LmRecord',
       required: true,
     },
+    policyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PolicyMaster',
+    },
+    policyName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     policyType: {
       type: String,
       enum: POLICY_TYPES,
@@ -27,7 +36,7 @@ const businessSchema = new mongoose.Schema(
     },
     policyNumber: {
       type: String,
-      required: true,
+      default: '',
       trim: true,
     },
     mobileNumber: {
@@ -40,6 +49,15 @@ const businessSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    commissionPercentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+    },
+    commissionAmount: {
+      type: Number,
+      min: 0,
+    },
     businessDate: {
       type: Date,
       default: Date.now,
@@ -50,6 +68,7 @@ const businessSchema = new mongoose.Schema(
 
 businessSchema.index({ userId: 1, businessDate: -1 });
 businessSchema.index({ userId: 1, lmId: 1, businessDate: -1 });
+businessSchema.index({ userId: 1, policyId: 1 });
 
 module.exports = mongoose.model('Business', businessSchema);
 module.exports.POLICY_TYPES = POLICY_TYPES;

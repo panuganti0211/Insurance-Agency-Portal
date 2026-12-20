@@ -973,8 +973,10 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                   <th>IA Code</th>
                   <th>LM Name</th>
                   <th>Customer Name</th>
-                  <th>Policy Number</th>
+                  <th>Policy Name</th>
                   <th className="num-col">Premium</th>
+                  <th className="num-col">Comm. %</th>
+                  <th className="num-col">Commission</th>
                   <th>Policy Type</th>
                   <th>Business Date</th>
                 </tr>
@@ -982,43 +984,64 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
               <tbody>
                 {policies.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="table-empty">
+                    <td colSpan={9} className="table-empty">
                       No policies found for the selected period and filters.
                     </td>
                   </tr>
                 ) : (
-                  policies.map((biz) => (
-                    <tr key={biz._id}>
-                      <td>{biz.lmId?.iaCode || '—'}</td>
-                      <td>
-                        {biz.lmId ? (
-                          <Link
-                            to={`/lms/${biz.lmId._id}`}
-                            className="table-link"
-                          >
-                            {biz.lmId.name}
-                          </Link>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        <strong>{biz.customerName}</strong>
-                      </td>
-                      <td>
-                        <span className="code-badge">{biz.policyNumber}</span>
-                      </td>
-                      <td className="num-col">
-                        {formatCurrencyInr(biz.premium)}
-                      </td>
-                      <td>
-                        <span className="badge badge-navy">
-                          {biz.policyType}
-                        </span>
-                      </td>
-                      <td>{formatDateIn(biz.businessDate || biz.createdAt)}</td>
-                    </tr>
-                  ))
+                  policies.map((biz) => {
+                    const hasCommissionPct =
+                      biz.commissionPercentage !== undefined &&
+                      biz.commissionPercentage !== null;
+                    const hasCommissionAmt =
+                      biz.commissionAmount !== undefined &&
+                      biz.commissionAmount !== null;
+
+                    return (
+                      <tr key={biz._id}>
+                        <td>{biz.lmId?.iaCode || '—'}</td>
+                        <td>
+                          {biz.lmId ? (
+                            <Link
+                              to={`/lms/${biz.lmId._id}`}
+                              className="table-link"
+                            >
+                              {biz.lmId.name}
+                            </Link>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td>
+                          <strong>{biz.customerName}</strong>
+                        </td>
+                        <td>
+                          {biz.policyName || biz.policyNumber || '—'}
+                        </td>
+                        <td className="num-col">
+                          {formatCurrencyInr(biz.premium)}
+                        </td>
+                        <td className="num-col">
+                          {hasCommissionPct
+                            ? `${biz.commissionPercentage}%`
+                            : '—'}
+                        </td>
+                        <td className="num-col">
+                          {hasCommissionAmt
+                            ? formatCurrencyInr(biz.commissionAmount)
+                            : '—'}
+                        </td>
+                        <td>
+                          <span className="badge badge-navy">
+                            {biz.policyType}
+                          </span>
+                        </td>
+                        <td>
+                          {formatDateIn(biz.businessDate || biz.createdAt)}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
               {policies.length > 0 && (
@@ -1030,6 +1053,16 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                     </td>
                     <td className="num-col">
                       {formatCurrencyInr(policiesSummary.totalNb)}
+                    </td>
+                    <td />
+                    <td className="num-col">
+                      {formatCurrencyInr(
+                        policies.reduce(
+                          (sum, biz) =>
+                            sum + (Number(biz.commissionAmount) || 0),
+                          0
+                        )
+                      )}
                     </td>
                     <td colSpan={2} />
                   </tr>

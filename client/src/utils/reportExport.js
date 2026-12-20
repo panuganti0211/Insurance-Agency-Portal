@@ -176,21 +176,37 @@ function buildPoliciesSheetData(reportData) {
     'IA Code',
     'LM Name',
     'Customer Name',
-    'Policy Number',
+    'Policy Name',
     'Premium (INR)',
+    'Comm. (%)',
+    'Commission (INR)',
     'Policy Type',
     'Business Date',
   ];
 
-  const rows = reportData.policiesReport.items.map((biz) => [
-    biz.lmId?.iaCode || '',
-    biz.lmId?.name || '',
-    biz.customerName,
-    biz.policyNumber,
-    Number(biz.premium) || 0,
-    biz.policyType,
-    formatDateIn(biz.businessDate || biz.createdAt),
-  ]);
+  let totalCommission = 0;
+  const rows = reportData.policiesReport.items.map((biz) => {
+    const hasPct =
+      biz.commissionPercentage !== undefined &&
+      biz.commissionPercentage !== null;
+    const hasAmt =
+      biz.commissionAmount !== undefined && biz.commissionAmount !== null;
+    if (hasAmt) {
+      totalCommission += Number(biz.commissionAmount) || 0;
+    }
+
+    return [
+      biz.lmId?.iaCode || '',
+      biz.lmId?.name || '',
+      biz.customerName,
+      biz.policyName || biz.policyNumber || '',
+      Number(biz.premium) || 0,
+      hasPct ? Number(biz.commissionPercentage) : '',
+      hasAmt ? Number(biz.commissionAmount) : '',
+      biz.policyType,
+      formatDateIn(biz.businessDate || biz.createdAt),
+    ];
+  });
 
   const totalRow = [
     'TOTAL',
@@ -198,6 +214,8 @@ function buildPoliciesSheetData(reportData) {
     '',
     `${reportData.policiesReport.summary.totalNop} Policies`,
     reportData.policiesReport.summary.totalNb,
+    '',
+    Math.round(totalCommission * 100) / 100,
     '',
     '',
   ];
@@ -256,12 +274,14 @@ function appendPremiumSheet(wb, reportData, matrixRows) {
 function appendPoliciesSheet(wb, reportData) {
   const policiesAoa = buildPoliciesSheetData(reportData);
   const wsPolicies = XLSX.utils.aoa_to_sheet(policiesAoa);
-  wsPolicies['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
+  wsPolicies['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
   wsPolicies['!cols'] = [
     { wch: 13 },
     { wch: 28 },
     { wch: 26 },
+    { wch: 28 },
     { wch: 16 },
+    { wch: 11 },
     { wch: 16 },
     { wch: 14 },
     { wch: 14 },

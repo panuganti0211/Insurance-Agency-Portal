@@ -59,7 +59,15 @@ function createResourceRouter(Model, parseBody, options = {}) {
         return res.status(400).json({ error: 'Invalid record ID' });
       }
 
-      const parsed = await parseBody(req.body || {}, req);
+      const existing = await Model.findOne({
+        _id: id,
+        userId: req.user._id,
+      }).lean();
+      if (!existing) {
+        return res.status(404).json({ error: 'Record not found' });
+      }
+
+      const parsed = await parseBody(req.body || {}, req, existing);
       if (parsed.error) {
         return res.status(400).json({ error: parsed.error });
       }

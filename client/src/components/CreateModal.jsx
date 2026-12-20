@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import CustomDatePicker from './CustomDatePicker.jsx';
-import CustomSelect from './CustomSelect.jsx';
 import SearchableLmSelect from './SearchableLmSelect.jsx';
+import SearchablePolicySelect from './SearchablePolicySelect.jsx';
+import { formatCurrencyInr } from '../utils/financialYear.js';
 
 const MODAL_CONFIGS = {
   lm: {
@@ -45,9 +46,8 @@ const MODAL_CONFIGS = {
     editLabel: 'Update Business',
     initialValues: {
       lmId: '',
-      policyType: 'Non Par',
+      policyId: '',
       customerName: '',
-      policyNumber: '',
       mobileNumber: '',
       premium: '',
       businessDate: '',
@@ -60,11 +60,14 @@ const MODAL_CONFIGS = {
         required: true,
       },
       {
-        name: 'policyType',
-        label: 'Policy Type',
-        type: 'select',
+        name: 'policyId',
+        label: 'Policy Name',
+        type: 'policy-select',
         required: true,
-        options: ['Non Par', 'Par', 'ULIP', 'Protection'],
+      },
+      {
+        name: 'policyPreview',
+        type: 'policy-readonly',
       },
       {
         name: 'customerName',
@@ -72,13 +75,6 @@ const MODAL_CONFIGS = {
         type: 'text',
         required: true,
         placeholder: 'Enter customer name',
-      },
-      {
-        name: 'policyNumber',
-        label: 'Policy Number',
-        type: 'text',
-        required: true,
-        placeholder: 'e.g. POL-2026-001',
       },
       {
         name: 'mobileNumber',
@@ -94,7 +90,11 @@ const MODAL_CONFIGS = {
         required: true,
         min: '0',
         step: 'any',
-        placeholder: 'e.g. 25000',
+        placeholder: 'e.g. 100000',
+      },
+      {
+        name: 'commissionPreview',
+        type: 'commission-readonly',
       },
       {
         name: 'businessDate',
@@ -138,9 +138,11 @@ function getStartingValues(mode, config, initialItem, defaultLmId = '') {
       typeof initialItem.lmId === 'object' && initialItem.lmId !== null
         ? initialItem.lmId._id || ''
         : initialItem.lmId || '',
-    policyType: initialItem.policyType || 'Non Par',
+    policyId:
+      typeof initialItem.policyId === 'object' && initialItem.policyId !== null
+        ? initialItem.policyId._id || ''
+        : initialItem.policyId || '',
     customerName: initialItem.customerName || '',
-    policyNumber: initialItem.policyNumber || '',
     mobileNumber: initialItem.mobileNumber || '',
     premium:
       initialItem.premium !== undefined && initialItem.premium !== null
@@ -155,6 +157,7 @@ function getStartingValues(mode, config, initialItem, defaultLmId = '') {
 export default function CreateModal({
   mode,
   lms = [],
+  policyMasters = [],
   initialItem = null,
   defaultLmId = '',
   onClose,
@@ -168,28 +171,102 @@ export default function CreateModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const initialPolicyId =
+    initialItem && mode === 'business'
+      ? typeof initialItem.policyId === 'object' && initialItem.policyId !== null
+        ? initialItem.policyId._id || ''
+        : initialItem.policyId || ''
+      : '';
+
+  const selectedMasterPolicy = useMemo(() => {
+    if (mode !== 'business' || !formValues.policyId) {
+      return null;
+    }
+    return policyMasters.find((p) => p._id === formValues.policyId) || null;
+  }, [mode, policyMasters, formValues.policyId]);
+
+  const effectivePolicyMeta = useMemo(() => {
+    if (mode !== 'business') {
+      return { policyType: '', commissionPercentage: null, commissionAmount: null };
+    }
+
+    const keepingHistoricalPolicy =
+      isEdit && initialPolicyId && formValues.policyId === initialPolicyId;
+
+    let policyType = '';
+    let commissionPercentage = null;
+
+    if (keepingHistoricalPolicy) {
+      policyType =
+        initialItem.policyType || selectedMasterPolicy?.policyType || '';
+      commissionPercentage = Number.isFinite(
+        Number(initialItem.commissionPercentage)
+      )
+        ? Number(initialItem.commissionPercentage)
+        : selectedMasterPolicy?.commissionPercentage ?? null;
+    } else if (selectedMasterPolicy) {
+      policyType = selectedMasterPolicy.policyType;
+      commissionPercentage = selectedMasterPolicy.commissionPercentage;
+    } else if (isEdit && !formValues.policyId) {
+      policyType = initialItem.policyType || '';
+      commissionPercentage = Number.isFinite(
+        Number(initialItem.commissionPercentage)
+      )
+        ? Number(initialItem.commissionPercentage)
+        : null;
+    }
+
+    const premiumNum = Number(formValues.premium);
+    const hasValidPremium =
+      formValues.premium !== '' &&
+      Number.isFinite(premiumNum) &&
+      premiumNum >= 0;
+
+    const commissionAmount =
+      hasValidPremium &&
+      commissionPercentage !== null &&
+      Number.isFinite(Number(commissionPercentage))
+        ? Math.round(((premiumNum * Number(commissionPercentage)) / 100) * 100) /
+          100
+        : null;
+
+    return { policyType, commissionPercentage, commissionAmount };
+  }, [
+    mode,
+    isEdit,
+    initialItem,
+    initialPolicyId,
+    formValues.policyId,
+    formValues.premium,
+    selectedMasterPolicy,
+  ]);
+
   const handleChange = (name, value) => {
-    setFormValues((prev) => {
-      const next = { ...prev, [name]: value };
-      if (mode === 'business' && name === 'policyNumber') {
-        const prefix = String(value || '').trim().slice(0, 2).toUpperCase();
-        if (prefix === '3Q') {
-          next.policyType = 'ULIP';
-        } else if (prefix === '3W') {
-          next.policyType = 'Protection';
-        }
-      }
-      return next;
-    });
+    setFormValues((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
 
-    if (mode === 'business' && !formValues.lmId) {
-      setError('Please select an LM');
-      return;
+    if (mode === 'business') {
+      if (!formValues.lmId) {
+        setError('Please select an LM');
+        return;
+      }
+      if (!formValues.policyId && !(isEdit && !initialPolicyId)) {
+        setError('Please select a Policy Name');
+        return;
+      }
+      const premiumNum = Number(formValues.premium);
+      if (
+        formValues.premium === '' ||
+        !Number.isFinite(premiumNum) ||
+        premiumNum < 0
+      ) {
+        setError('Please enter a valid non-negative premium');
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -238,47 +315,104 @@ export default function CreateModal({
         )}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          {config.fields.map((field) => (
-            <div key={field.name} className="form-field">
-              <label htmlFor={`field-${field.name}`}>
-                {field.label}
-                {field.required ? ' *' : ''}
-              </label>
+          {config.fields.map((field) => {
+            if (field.type === 'policy-readonly') {
+              return (
+                <div key={field.name} className="policy-auto-grid">
+                  <div className="form-field">
+                    <label htmlFor="readonly-policy-type">Policy Type</label>
+                    <input
+                      id="readonly-policy-type"
+                      type="text"
+                      readOnly
+                      className="readonly-input"
+                      value={effectivePolicyMeta.policyType || 'Auto-filled'}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="readonly-commission-pct">
+                      LM Commission (%)
+                    </label>
+                    <input
+                      id="readonly-commission-pct"
+                      type="text"
+                      readOnly
+                      className="readonly-input"
+                      value={
+                        effectivePolicyMeta.commissionPercentage !== null
+                          ? `${effectivePolicyMeta.commissionPercentage}%`
+                          : 'Auto-filled'
+                      }
+                    />
+                  </div>
+                </div>
+              );
+            }
 
-              {field.type === 'lm-select' ? (
-                <SearchableLmSelect
-                  lms={lms}
-                  value={formValues[field.name]}
-                  onChange={(lmId) => handleChange(field.name, lmId)}
-                />
-              ) : field.type === 'date' ? (
-                <CustomDatePicker
-                  id={`field-${field.name}`}
-                  value={formValues[field.name]}
-                  onChange={(nextDate) => handleChange(field.name, nextDate)}
-                />
-              ) : field.type === 'select' ? (
-                <CustomSelect
-                  id={`field-${field.name}`}
-                  value={formValues[field.name]}
-                  options={field.options}
-                  onChange={(nextVal) => handleChange(field.name, nextVal)}
-                  ariaLabel={field.label}
-                />
-              ) : (
-                <input
-                  id={`field-${field.name}`}
-                  type={field.type}
-                  required={field.required}
-                  min={field.min}
-                  step={field.step}
-                  value={formValues[field.name]}
-                  placeholder={field.placeholder}
-                  onChange={(e) => handleChange(field.name, e.target.value)}
-                />
-              )}
-            </div>
-          ))}
+            if (field.type === 'commission-readonly') {
+              return (
+                <div key={field.name} className="form-field">
+                  <label htmlFor="readonly-commission-amount">
+                    Commission Amount (Auto-calculated)
+                  </label>
+                  <input
+                    id="readonly-commission-amount"
+                    type="text"
+                    readOnly
+                    className="readonly-input readonly-highlight"
+                    value={
+                      effectivePolicyMeta.commissionAmount !== null
+                        ? formatCurrencyInr(
+                            effectivePolicyMeta.commissionAmount
+                          )
+                        : 'Enter premium to calculate'
+                    }
+                  />
+                </div>
+              );
+            }
+
+            return (
+              <div key={field.name} className="form-field">
+                <label htmlFor={`field-${field.name}`}>
+                  {field.label}
+                  {field.required ? ' *' : ''}
+                </label>
+
+                {field.type === 'lm-select' ? (
+                  <SearchableLmSelect
+                    lms={lms}
+                    value={formValues[field.name]}
+                    onChange={(lmId) => handleChange(field.name, lmId)}
+                  />
+                ) : field.type === 'policy-select' ? (
+                  <SearchablePolicySelect
+                    id={`field-${field.name}`}
+                    policies={policyMasters}
+                    value={formValues[field.name]}
+                    onChange={(policyId) => handleChange(field.name, policyId)}
+                  />
+                ) : field.type === 'date' ? (
+                  <CustomDatePicker
+                    id={`field-${field.name}`}
+                    value={formValues[field.name]}
+                    onChange={(nextDate) => handleChange(field.name, nextDate)}
+                  />
+                ) : (
+                  <input
+                    id={`field-${field.name}`}
+                    type={field.type}
+                    required={field.required}
+                    min={field.min}
+                    step={field.step}
+                    value={formValues[field.name]}
+                    placeholder={field.placeholder}
+                    onChange={(e) => handleChange(field.name, e.target.value)}
+                  />
+                )}
+              </div>
+            );
+          })}
 
           <div className="modal-actions">
             <button

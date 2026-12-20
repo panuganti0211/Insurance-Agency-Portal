@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
-import { Calendar, ChevronDown, TrendingUp, Users } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Calendar,
+  ChevronDown,
+  Info,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import CustomSelect from './CustomSelect.jsx';
 import {
   formatCurrencyInr,
@@ -14,6 +21,56 @@ const TYPE_META = [
   { key: 'Protection', label: 'Protection', color: '#d97706' },
 ];
 
+const EARNED_MONEY_TOOLTIP =
+  'Calculated LM commission based on Policy Master rates, not verified payments.';
+
+function EarnedMoneyTooltipButton() {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const handleOutside = (event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  return (
+    <span className="earned-tooltip-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        className="earned-info-btn"
+        title={EARNED_MONEY_TOOLTIP}
+        aria-label={EARNED_MONEY_TOOLTIP}
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <Info size={13} />
+      </button>
+      {open && (
+        <span className="earned-tooltip-popover" role="tooltip">
+          {EARNED_MONEY_TOOLTIP}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function BreakdownCard({
   title,
   subtitle,
@@ -23,6 +80,8 @@ function BreakdownCard({
   totalNop,
   activationCount,
   activationSubtitle,
+  earnedMoney,
+  earnedMoneyIncomplete,
   byType,
   headerRight,
 }) {
@@ -67,6 +126,28 @@ function BreakdownCard({
         </div>
         <strong className="period-activation-value">
           {activationCount ?? 0}
+        </strong>
+      </div>
+
+      <div className="period-earned-row">
+        <div className="period-activation-left">
+          <span className="period-earned-icon-box">
+            <Wallet size={15} />
+          </span>
+          <div>
+            <div className="period-earned-label-row">
+              <span className="period-activation-label">Earned Money</span>
+              <EarnedMoneyTooltipButton />
+            </div>
+            <small className="period-activation-sub">
+              {earnedMoneyIncomplete
+                ? 'Incomplete: some policies lack commission mapping'
+                : 'Calculated LM commission'}
+            </small>
+          </div>
+        </div>
+        <strong className="period-earned-value">
+          {formatCurrencyInr(earnedMoney ?? 0)}
         </strong>
       </div>
 
@@ -134,6 +215,8 @@ export default function PeriodBreakdownCards({
           totalNop={mtd.totalNop}
           activationCount={mtd.activationCount}
           activationSubtitle="Unique writing LMs this month"
+          earnedMoney={mtd.earnedMoney}
+          earnedMoneyIncomplete={mtd.earnedMoneyIncomplete}
           byType={mtd.byType}
           headerRight={
             monthlyOptions.length > 0 && onMonthChange ? (
@@ -164,6 +247,8 @@ export default function PeriodBreakdownCards({
           totalNop={ytd.totalNop}
           activationCount={ytd.activationCount}
           activationSubtitle="Cumulative monthly activations"
+          earnedMoney={ytd.earnedMoney}
+          earnedMoneyIncomplete={ytd.earnedMoneyIncomplete}
           byType={ytd.byType}
           headerRight={<span className="fy-chip">{ytd.label}</span>}
         />
@@ -282,6 +367,28 @@ export default function PeriodBreakdownCards({
             </strong>
             <small className="mobile-stat-sub">{activeSubtitle}</small>
           </div>
+        </div>
+
+        <div className="period-earned-row mobile-earned-row">
+          <div className="period-activation-left">
+            <span className="period-earned-icon-box">
+              <Wallet size={15} />
+            </span>
+            <div>
+              <div className="period-earned-label-row">
+                <span className="period-activation-label">Earned Money</span>
+                <EarnedMoneyTooltipButton />
+              </div>
+              <small className="period-activation-sub">
+                {activePeriod.earnedMoneyIncomplete
+                  ? 'Incomplete: missing policy commission'
+                  : 'Calculated LM commission'}
+              </small>
+            </div>
+          </div>
+          <strong className="period-earned-value">
+            {formatCurrencyInr(activePeriod.earnedMoney ?? 0)}
+          </strong>
         </div>
 
         <div className="mobile-breakdown-accordion">

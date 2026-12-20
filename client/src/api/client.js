@@ -116,6 +116,10 @@ export function fetchClubNorms(financialYear) {
   return request(`/api/club-norms${query}`);
 }
 
+export function fetchPolicyMasters() {
+  return request('/api/policy-masters');
+}
+
 export function createClubNorm(data) {
   return request('/api/club-norms', {
     method: 'POST',

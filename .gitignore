@@ -2,3 +2,11 @@ node_modules/
 .env
 dist/
 .DS_Store
+client/android/.gradle/
+client/android/app/build/
+client/android/build/
+client/android/local.properties
+client/android/captures/
+*.iml
+backups/
+*backup*.json

@@ -13,6 +13,7 @@ import {
   fetchBusinesses,
   fetchClubNorms,
   fetchLms,
+  fetchPolicyMasters,
   getAuthStatus,
   logoutUser,
   updateBusiness,
@@ -38,6 +39,7 @@ function AuthenticatedWorkspace({ user, onUserUpdated, onLogout }) {
   const [lms, setLms] = useState([]);
   const [businesses, setBusinesses] = useState([]);
   const [clubNorms, setClubNorms] = useState([]);
+  const [policyMasters, setPolicyMasters] = useState([]);
   const [loadingBase, setLoadingBase] = useState(true);
   const [normsLoading, setNormsLoading] = useState(false);
   const [globalError, setGlobalError] = useState('');
@@ -59,15 +61,17 @@ function AuthenticatedWorkspace({ user, onUserUpdated, onLogout }) {
       setLoadingBase(true);
       setGlobalError('');
       try {
-        const [lmRes, bizRes, normsRes] = await Promise.all([
+        const [lmRes, bizRes, normsRes, policiesRes] = await Promise.all([
           fetchLms(),
           fetchBusinesses(),
           fetchClubNorms(financialYear),
+          fetchPolicyMasters(),
         ]);
         if (active) {
           setLms(lmRes.items || []);
           setBusinesses(bizRes.items || []);
           setClubNorms(normsRes.items || []);
+          setPolicyMasters(policiesRes.items || []);
         }
       } catch (err) {
         if (active) {
@@ -317,6 +321,7 @@ function AuthenticatedWorkspace({ user, onUserUpdated, onLogout }) {
         <CreateModal
           mode={resourceModal.mode}
           lms={lms}
+          policyMasters={policyMasters}
           initialItem={resourceModal.item}
           defaultLmId={resourceModal.defaultLmId || ''}
           onClose={() => setResourceModal(null)}
@@ -335,7 +340,7 @@ function AuthenticatedWorkspace({ user, onUserUpdated, onLogout }) {
           confirmState.item
             ? confirmState.type === 'lm'
               ? `Are you sure you want to delete "${confirmState.item.name}" (${confirmState.item.iaCode})?`
-              : `Are you sure you want to delete policy "${confirmState.item.policyNumber}" for ${confirmState.item.customerName}?`
+              : `Are you sure you want to delete policy "${confirmState.item.policyName || confirmState.item.policyNumber || 'selected policy'}" for ${confirmState.item.customerName}?`
             : ''
         }
         busy={confirmState.busy}

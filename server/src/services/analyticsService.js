@@ -343,6 +343,44 @@ function resolveValidIaCode(biz, lmIaCodeMap) {
   return trimmed || null;
 }
 
+function computeEarnedMoneyStats(businesses, reportingCutoff) {
+  let total = 0;
+  let missingCount = 0;
+
+  for (const biz of businesses) {
+    if (biz.businessDate) {
+      const bizDate = new Date(biz.businessDate);
+      if (
+        Number.isNaN(bizDate.getTime()) ||
+        (reportingCutoff && bizDate > reportingCutoff)
+      ) {
+        continue;
+      }
+    }
+
+    const amt = Number(biz.commissionAmount);
+    const hasResolvedMapping =
+      Boolean(biz.policyId) &&
+      biz.commissionAmount !== null &&
+      biz.commissionAmount !== undefined &&
+      Number.isFinite(amt) &&
+      amt >= 0;
+
+    if (!hasResolvedMapping) {
+      missingCount += 1;
+      continue;
+    }
+
+    total = roundAmount(total + amt);
+  }
+
+  return {
+    earnedMoney: total,
+    earnedMoneyIncomplete: missingCount > 0,
+    missingCommissionCount: missingCount,
+  };
+}
+
 function buildMtdAndYtd(
   businesses,
   financialYear,
@@ -424,17 +462,22 @@ function buildMtdAndYtd(
     ytdActivationCount += iaSet.size;
   }
 
+  const mtdEarnedStats = computeEarnedMoneyStats(mtdBusinesses, reportingCutoff);
+  const ytdEarnedStats = computeEarnedMoneyStats(businesses, reportingCutoff);
+
   return {
     mtd: {
       monthKey: activeMonthKey,
       label: activeMonthMeta.label,
       activationCount: mtdUniqueIaCodes.size,
+      ...mtdEarnedStats,
       ...computePeriodBreakdown(mtdBusinesses),
     },
     ytd: {
       financialYear,
       label: `FY ${financialYear.slice(0, 4)}-${financialYear.slice(-2)}`,
       activationCount: ytdActivationCount,
+      ...ytdEarnedStats,
       ...computePeriodBreakdown(businesses),
     },
   };
@@ -575,19 +618,24 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
   ];
 
   const reportingCutoff = getReportingEndCutoff(startDate, endDate);
+  const periods = buildMtdAndYtd(
+    businesses,
+    financialYear,
+    months,
+    requestedMonth,
+    lmIaCodeMap,
+    reportingCutoff
+  );
 
   return {
     financialYear,
     isProvisional: true,
     discrepancyNotes: findNormDiscrepancies(clubNorms),
-    periods: buildMtdAndYtd(
-      businesses,
-      financialYear,
-      months,
-      requestedMonth,
-      lmIaCodeMap,
-      reportingCutoff
-    ),
+    mtdEarnedMoney: periods.mtd.earnedMoney,
+    ytdEarnedMoney: periods.ytd.earnedMoney,
+    mtdEarnedMoneyIncomplete: periods.mtd.earnedMoneyIncomplete,
+    ytdEarnedMoneyIncomplete: periods.ytd.earnedMoneyIncomplete,
+    periods,
     summary: {
       totalLms,
       lmsWithBusiness,
@@ -652,19 +700,24 @@ async function getIndividualLmDashboardData(
   );
 
   const reportingCutoff = getReportingEndCutoff(startDate, endDate);
+  const periods = buildMtdAndYtd(
+    businesses,
+    financialYear,
+    months,
+    requestedMonth,
+    lmIaCodeMap,
+    reportingCutoff
+  );
 
   return {
     financialYear,
     isProvisional: true,
     discrepancyNotes: findNormDiscrepancies(clubNorms),
-    periods: buildMtdAndYtd(
-      businesses,
-      financialYear,
-      months,
-      requestedMonth,
-      lmIaCodeMap,
-      reportingCutoff
-    ),
+    mtdEarnedMoney: periods.mtd.earnedMoney,
+    ytdEarnedMoney: periods.ytd.earnedMoney,
+    mtdEarnedMoneyIncomplete: periods.mtd.earnedMoneyIncomplete,
+    ytdEarnedMoneyIncomplete: periods.ytd.earnedMoneyIncomplete,
+    periods,
     lm: {
       _id: lm._id,
       name: lm.name,

@@ -1442,6 +1442,31 @@ button:disabled {
   font-weight: 400;
 }
 
+.form-field input.readonly-input {
+  background: var(--surface-muted);
+  color: var(--navy);
+  font-weight: 600;
+  cursor: default;
+}
+
+.form-field input.readonly-input.readonly-highlight {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+  color: var(--teal-hover);
+  font-weight: 700;
+}
+
+.policy-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.policy-name-pill {
+  font-weight: 600;
+  color: var(--navy);
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -2225,6 +2250,82 @@ button:disabled {
   font-weight: 700;
   color: var(--teal-hover);
   flex-shrink: 0;
+}
+
+.period-earned-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+}
+
+.period-earned-icon-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.period-earned-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.period-earned-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--green);
+  flex-shrink: 0;
+}
+
+.earned-tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.earned-info-btn {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.earned-info-btn:hover,
+.earned-info-btn:focus-visible {
+  color: var(--navy);
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.earned-tooltip-popover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: min(230px, 72vw);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+  z-index: 60;
 }
 
 .period-types-grid {
