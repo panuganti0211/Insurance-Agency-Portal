@@ -8,6 +8,7 @@ import {
   FileText,
   Printer,
   Search,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { fetchReportsData } from '../api/client.js';
@@ -52,6 +53,8 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
   const [matrixFilter, setMatrixFilter] = useState('all');
   const [matrixSearch, setMatrixSearch] = useState('');
   const [clubView, setClubView] = useState('all');
+  const [mbgStatusFilter, setMbgStatusFilter] = useState('all');
+  const [mbgSearch, setMbgSearch] = useState('');
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -193,6 +196,38 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
     [filteredMatrixRows]
   );
 
+  const filteredMbgRows = useMemo(() => {
+    const rows = data?.mbgReport?.rows || [];
+    const q = mbgSearch.trim().toLowerCase();
+
+    return rows.filter((row) => {
+      if (mbgStatusFilter === 'qualified' && !row.isMBGQualified) {
+        return false;
+      }
+      if (mbgStatusFilter === 'not_qualified' && row.isMBGQualified) {
+        return false;
+      }
+      if (mbgStatusFilter === 'pending' && row.statusFilterKey !== 'pending') {
+        return false;
+      }
+      if (
+        mbgStatusFilter === 'no_business' &&
+        row.statusFilterKey !== 'no_business'
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(row.name || '')
+          .toLowerCase()
+          .includes(q) ||
+        String(row.iaCode || '')
+          .toLowerCase()
+          .includes(q)
+      );
+    });
+  }, [data, mbgStatusFilter, mbgSearch]);
+
   if (loading && !data) {
     return (
       <div className="stack-lg">
@@ -220,6 +255,19 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
 
   const policies = data.policiesReport.items;
   const policiesSummary = data.policiesReport.summary;
+  const mbgReport = data.mbgReport || {
+    financialYear: data.financialYear,
+    norms: {},
+    summary: {
+      totalLMs: 0,
+      qualifiedLMs: 0,
+      notQualifiedLMs: 0,
+      pendingLMs: 0,
+      noBusinessLMs: 0,
+      qualificationPercentage: 0,
+    },
+    rows: [],
+  };
 
   return (
     <div className="stack-lg">
@@ -247,7 +295,8 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                 activeTab,
                 data,
                 filteredMatrixRows,
-                visibleClubs
+                visibleClubs,
+                filteredMbgRows
               )
             }
           >
@@ -258,9 +307,14 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
             type="button"
             className="btn-secondary"
             onClick={() =>
-              exportCombinedExcel(data, filteredMatrixRows, visibleClubs)
+              exportCombinedExcel(
+                data,
+                filteredMatrixRows,
+                visibleClubs,
+                filteredMbgRows
+              )
             }
-            title="Download all 3 reports as separate sheets in one Excel file"
+            title="Download all 4 reports as separate sheets in one Excel file"
           >
             <FileSpreadsheet size={16} />
             <span>All Reports (.xlsx)</span>
@@ -273,7 +327,8 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                 activeTab,
                 data,
                 filteredMatrixRows,
-                visibleClubs
+                visibleClubs,
+                filteredMbgRows
               )
             }
           >
@@ -318,7 +373,8 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                     activeTab,
                     data,
                     filteredMatrixRows,
-                    visibleClubs
+                    visibleClubs,
+                    filteredMbgRows
                   );
                 }}
               >
@@ -331,7 +387,12 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                 className="overflow-menu-item"
                 onClick={() => {
                   setExportMenuOpen(false);
-                  exportCombinedExcel(data, filteredMatrixRows, visibleClubs);
+                  exportCombinedExcel(
+                    data,
+                    filteredMatrixRows,
+                    visibleClubs,
+                    filteredMbgRows
+                  );
                 }}
               >
                 <FileSpreadsheet size={15} />
@@ -347,7 +408,8 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                     activeTab,
                     data,
                     filteredMatrixRows,
-                    visibleClubs
+                    visibleClubs,
+                    filteredMbgRows
                   );
                 }}
               >
@@ -427,6 +489,21 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
           </span>
           <span className="tab-label-mobile">
             Policies ({policies.length})
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'mbg'}
+          className={`report-tab-btn ${activeTab === 'mbg' ? 'active' : ''}`}
+          onClick={() => setActiveTab('mbg')}
+        >
+          <ShieldCheck size={16} className="report-tab-icon" />
+          <span className="tab-label-desktop">
+            MBG Qualification ({filteredMbgRows.length})
+          </span>
+          <span className="tab-label-mobile">
+            MBG ({filteredMbgRows.length})
           </span>
         </button>
       </div>
@@ -833,7 +910,7 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
             </table>
           </div>
         </section>
-      ) : (
+      ) : activeTab === 'policies' ? (
         <section className="table-card report-sheet">
           <div className="print-only-header">
             <h2>
@@ -1068,6 +1145,182 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                   </tr>
                 </tfoot>
               )}
+            </table>
+          </div>
+        </section>
+      ) : (
+        <section className="table-card report-sheet">
+          <div className="print-only-header">
+            <h2>
+              MBG Qualification Report &mdash; {data.fyTitle}
+            </h2>
+            <p>
+              Minimum Business Guarantee Tracking (FY {data.financialYear})
+            </p>
+          </div>
+
+          <div className="report-banner-header">
+            <strong>
+              MBG Qualification Report &mdash; {data.fyTitle}
+            </strong>
+          </div>
+
+          <div className="table-toolbar no-print">
+            <div className="search-input-wrap wide">
+              <Search size={16} className="search-icon" />
+              <input
+                type="search"
+                className="search-input"
+                placeholder="Search LM name or IA code..."
+                value={mbgSearch}
+                onChange={(e) => setMbgSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="mbg-filter-pills" role="group" aria-label="MBG Status Filter">
+              {[
+                { key: 'all', label: 'All LMs', count: mbgReport.summary.totalLMs },
+                {
+                  key: 'qualified',
+                  label: 'Qualified',
+                  count: mbgReport.summary.qualifiedLMs,
+                },
+                {
+                  key: 'not_qualified',
+                  label: 'Not Qualified',
+                  count: mbgReport.summary.notQualifiedLMs,
+                },
+                {
+                  key: 'pending',
+                  label: 'Pending',
+                  count: mbgReport.summary.pendingLMs,
+                },
+                {
+                  key: 'no_business',
+                  label: 'No Business',
+                  count: mbgReport.summary.noBusinessLMs,
+                },
+              ].map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  className={`mbg-filter-pill ${
+                    mbgStatusFilter === opt.key ? 'active' : ''
+                  }`}
+                  onClick={() => setMbgStatusFilter(opt.key)}
+                >
+                  <span>{opt.label}</span>
+                  <span className="mbg-pill-count">{opt.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="report-summary-strip">
+            <div className="strip-stat">
+              <span>Total LMs</span>
+              <strong>{mbgReport.summary.totalLMs}</strong>
+            </div>
+            <div className="strip-stat">
+              <span>MBG Qualified</span>
+              <strong className="text-green">
+                {mbgReport.summary.qualifiedLMs}
+              </strong>
+            </div>
+            <div className="strip-stat">
+              <span>Not Qualified</span>
+              <strong className="text-amber">
+                {mbgReport.summary.notQualifiedLMs}
+              </strong>
+            </div>
+            <div className="strip-stat">
+              <span>Pending</span>
+              <strong>{mbgReport.summary.pendingLMs}</strong>
+            </div>
+            <div className="strip-stat">
+              <span>No Business</span>
+              <strong>{mbgReport.summary.noBusinessLMs}</strong>
+            </div>
+            <div className="strip-stat">
+              <span>Qualification Rate</span>
+              <strong>{mbgReport.summary.qualificationPercentage}%</strong>
+            </div>
+          </div>
+
+          <div className="report-table-scroll">
+            <table className="data-table mbg-report-table">
+              <thead>
+                <tr>
+                  <th className="num-col">S.No.</th>
+                  <th>Financial Year</th>
+                  <th>IA Code</th>
+                  <th>LM Name</th>
+                  <th>Mobile Number</th>
+                  <th className="num-col">Total NOP</th>
+                  <th className="num-col">Total Premium</th>
+                  <th className="num-col">Eligible Policies</th>
+                  <th className="num-col">Eligible Protection</th>
+                  <th className="num-col">Remaining Eligible</th>
+                  <th className="num-col">Remaining Protection</th>
+                  <th>Qualification Method</th>
+                  <th>MBG Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredMbgRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={13} className="table-empty">
+                      No Life Mitras match the current MBG filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMbgRows.map((row, index) => (
+                    <tr key={row.lmId}>
+                      <td className="num-col">{index + 1}</td>
+                      <td className="nowrap-cell">
+                        {row.financialYear || data.financialYear}
+                      </td>
+                      <td>
+                        <span className="code-badge">{row.iaCode}</span>
+                      </td>
+                      <td className="nowrap-cell">
+                        <Link to={`/lms/${row.lmId}`} className="table-link">
+                          <strong>{row.name}</strong>
+                        </Link>
+                      </td>
+                      <td className="nowrap-cell">{row.mobileNumber || '—'}</td>
+                      <td className="num-col">{row.totalNop}</td>
+                      <td className="num-col nowrap-cell">
+                        <strong>{formatCurrencyInr(row.totalPremium)}</strong>
+                      </td>
+                      <td className="num-col">{row.eligiblePoliciesCount}</td>
+                      <td className="num-col">
+                        {row.eligibleProtectionPoliciesCount}
+                      </td>
+                      <td className="num-col">
+                        {row.remainingEligiblePolicies}
+                      </td>
+                      <td className="num-col">
+                        {row.remainingProtectionPolicies}
+                      </td>
+                      <td className="mbg-report-method-cell">
+                        {row.qualificationMethodLabel}
+                      </td>
+                      <td className="nowrap-cell">
+                        {row.isMBGQualified ? (
+                          <span className="badge badge-green">
+                            MBG Qualified
+                          </span>
+                        ) : (
+                          <span className="badge badge-amber">
+                            Not Qualified ({row.subStatus})
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
             </table>
           </div>
         </section>

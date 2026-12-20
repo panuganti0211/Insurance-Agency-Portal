@@ -7,6 +7,7 @@ import {
   updateClubNorm,
 } from '../api/client.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import MbgNormsConfigCard from '../components/MbgNormsConfigCard.jsx';
 import {
   formatCurrencyInr,
   formatFinancialYearLabel,
@@ -406,6 +407,11 @@ export default function ClubNormsPage({
           </>
         )}
       </section>
+
+      <MbgNormsConfigCard
+        financialYear={financialYear}
+        onChanged={onChanged}
+      />
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}

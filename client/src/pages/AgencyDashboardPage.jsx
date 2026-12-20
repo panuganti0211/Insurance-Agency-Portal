@@ -8,6 +8,7 @@ import {
   Eye,
   Plus,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   Bar,
@@ -23,6 +24,7 @@ import {
 } from 'recharts';
 import { fetchAgencyAnalytics } from '../api/client.js';
 import CustomSelect from '../components/CustomSelect.jsx';
+import MbgListsModal from '../components/MbgListsModal.jsx';
 import MonthlyPerformanceChart from '../components/MonthlyPerformanceChart.jsx';
 import PeriodBreakdownCards from '../components/PeriodBreakdownCards.jsx';
 import PolicyDistributionChart from '../components/PolicyDistributionChart.jsx';
@@ -87,6 +89,8 @@ export default function AgencyDashboardPage({
   const [sortBy, setSortBy] = useState('newBusiness');
   const [sortDir, setSortDir] = useState('desc');
   const [page, setPage] = useState(1);
+  const [mbgModalOpen, setMbgModalOpen] = useState(false);
+  const [mbgModalStatus, setMbgModalStatus] = useState('all');
 
   useEffect(() => {
     setSelectedMonth('');
@@ -209,6 +213,28 @@ export default function AgencyDashboardPage({
   }
 
   const summary = data.summary;
+  const mbgSummary = data.mbgSummary || {
+    financialYear,
+    totalLMs: summary.totalLms,
+    qualifiedLMs: 0,
+    notQualifiedLMs: summary.totalLms,
+    pendingLMs: 0,
+    noBusinessLMs: summary.totalLms,
+    qualificationPercentage: 0,
+    qualifiedPreview: [],
+    norms: null,
+  };
+  const mbgNorms = mbgSummary.norms || {
+    minPolicies: 2,
+    minPremiumPerPolicy: 20000,
+    minProtectionPolicies: 1,
+    minProtectionPremium: 10000,
+    qualificationOperator: 'OR',
+  };
+  const openMbgModal = (status) => {
+    setMbgModalStatus(status);
+    setMbgModalOpen(true);
+  };
   const kpiCards = [
     { label: 'Total LMs', value: summary.totalLms, tone: 'navy' },
     {
@@ -382,6 +408,135 @@ export default function AgencyDashboardPage({
           </div>
         ))}
       </section>
+
+      <section
+        className="section-card mbg-agency-card"
+        aria-label="MBG Qualification Overview"
+      >
+        <div className="section-head mbg-agency-head">
+          <div>
+            <h3>
+              <span className="mbg-title-inline">
+                <ShieldCheck size={18} />
+                MBG Qualification ({financialYear})
+              </span>
+            </h3>
+            <p className="muted-copy">
+              Rule: Any {mbgNorms.minPolicies} policies (&ge;{' '}
+              {formatCurrencyInr(mbgNorms.minPremiumPerPolicy)} each){' '}
+              {mbgNorms.qualificationOperator}{' '}
+              {mbgNorms.minProtectionPolicies} Protection policy (&ge;{' '}
+              {formatCurrencyInr(mbgNorms.minProtectionPremium)})
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => openMbgModal('all')}
+          >
+            View All ({mbgSummary.totalLMs})
+          </button>
+        </div>
+
+        <div className="mbg-summary-row">
+          <div className="mbg-stat-tile">
+            <span>Total LMs</span>
+            <strong>{mbgSummary.totalLMs}</strong>
+          </div>
+
+          <button
+            type="button"
+            className="mbg-stat-tile mbg-stat-btn mbg-tile-green"
+            onClick={() => openMbgModal('qualified')}
+          >
+            <span>MBG Qualified</span>
+            <strong>{mbgSummary.qualifiedLMs}</strong>
+            <span className="mbg-tile-hint">Click to view list</span>
+          </button>
+
+          <button
+            type="button"
+            className="mbg-stat-tile mbg-stat-btn mbg-tile-amber"
+            onClick={() => openMbgModal('not_qualified')}
+          >
+            <span>Not Qualified</span>
+            <strong>{mbgSummary.notQualifiedLMs}</strong>
+            <span className="mbg-tile-hint">
+              {mbgSummary.pendingLMs} Pending &middot; {mbgSummary.noBusinessLMs}{' '}
+              No Business
+            </span>
+          </button>
+
+          <div className="mbg-progress-tile">
+            <div className="mbg-progress-top">
+              <span>Qualification Rate</span>
+              <strong>{mbgSummary.qualificationPercentage}%</strong>
+            </div>
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuenow={mbgSummary.qualificationPercentage}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="progress-fill complete"
+                style={{
+                  width: `${Math.min(100, mbgSummary.qualificationPercentage)}%`,
+                }}
+              />
+            </div>
+            <span className="mbg-tile-hint">
+              {mbgSummary.qualifiedLMs} of {mbgSummary.totalLMs} LMs qualified
+            </span>
+          </div>
+        </div>
+
+        {mbgSummary.qualifiedPreview && mbgSummary.qualifiedPreview.length > 0 && (
+          <div className="mbg-preview-strip">
+            <div className="mbg-preview-head">
+              <span>Qualified LMs Preview</span>
+              {mbgSummary.qualifiedLMs > mbgSummary.qualifiedPreview.length && (
+                <button
+                  type="button"
+                  className="inline-link-btn"
+                  onClick={() => openMbgModal('qualified')}
+                >
+                  View All ({mbgSummary.qualifiedLMs})
+                </button>
+              )}
+            </div>
+            <div className="mbg-preview-chips">
+              {mbgSummary.qualifiedPreview.map((lm) => (
+                <button
+                  key={lm.lmId}
+                  type="button"
+                  className="mbg-preview-chip"
+                  onClick={() => navigate(`/lms/${lm.lmId}`)}
+                >
+                  <span className="mbg-chip-name">{lm.name}</span>
+                  <span className="mbg-chip-meta">
+                    {lm.qualificationMethod === 'BOTH'
+                      ? 'Both'
+                      : lm.qualificationMethod === 'TWO_POLICIES'
+                        ? `${lm.eligiblePoliciesCount} Policies`
+                        : 'Protection'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <MbgListsModal
+        open={mbgModalOpen}
+        financialYear={financialYear}
+        initialStatus={mbgModalStatus}
+        refreshKey={refreshKey}
+        onClose={() => setMbgModalOpen(false)}
+        onSelectLm={(lmId) => navigate(`/lms/${lmId}`)}
+      />
 
       <section className="charts-grid-2">
         <MonthlyPerformanceChart data={data.charts.monthlyPerformance} />

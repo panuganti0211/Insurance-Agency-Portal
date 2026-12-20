@@ -17,6 +17,8 @@ const businessRoutes = require('./routes/business');
 const clubNormRoutes = require('./routes/clubNorms');
 const policyMasterRoutes = require('./routes/policyMasters');
 const analyticsRoutes = require('./routes/analytics');
+const mbgNormRoutes = require('./routes/mbgNorms');
+const mbgRoutes = require('./routes/mbg');
 
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL =
@@ -112,6 +114,8 @@ async function startServer() {
   app.use('/api/club-norms', clubNormRoutes);
   app.use('/api/policy-masters', policyMasterRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/mbg-norms', mbgNormRoutes);
+  app.use('/api/mbg', mbgRoutes);
 
   // Serve built React frontend for production single-server website deployment
   const clientDistDir = path.resolve(__dirname, '../../client/dist');

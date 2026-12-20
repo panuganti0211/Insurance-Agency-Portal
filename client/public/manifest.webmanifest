@@ -1,7 +1,7 @@
 {
   "name": "Agency Performance Portal",
   "short_name": "Agency Portal",
-  "description": "SBI Life Agency Manager & Life Mitra Performance Dashboard",
+  "description": "Agency Manager & Life Mitra Performance Dashboard",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f1f5f9",

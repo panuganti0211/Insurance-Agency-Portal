@@ -1,6 +1,11 @@
 const LmRecord = require('../models/LmRecord');
 const Business = require('../models/Business');
 const ClubNorm = require('../models/ClubNorm');
+const {
+  ensureMbgNormForUserFy,
+  buildMbgAgencyResult,
+  evaluateLmMbgQualification,
+} = require('./mbgService');
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const MONTH_NAMES = [
@@ -500,7 +505,7 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
   const { financialYear, startDate, endDate, months } =
     getFinancialYearRange(requestedFy);
 
-  const [lms, businesses, clubNorms] = await Promise.all([
+  const [lms, businesses, clubNorms, mbgNorms] = await Promise.all([
     LmRecord.find({ userId }).sort({ name: 1 }).lean(),
     Business.find({
       userId,
@@ -511,6 +516,7 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
     ClubNorm.find({ userId, financialYear })
       .sort({ nbTarget: 1, createdAt: 1 })
       .lean(),
+    ensureMbgNormForUserFy(userId, financialYear),
   ]);
 
   const agencyMetrics = createEmptyMetrics();
@@ -627,6 +633,13 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
     reportingCutoff
   );
 
+  const mbgResult = buildMbgAgencyResult(
+    lms,
+    businesses,
+    mbgNorms,
+    financialYear
+  );
+
   return {
     financialYear,
     isProvisional: true,
@@ -636,6 +649,13 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
     mtdEarnedMoneyIncomplete: periods.mtd.earnedMoneyIncomplete,
     ytdEarnedMoneyIncomplete: periods.ytd.earnedMoneyIncomplete,
     periods,
+    mbgSummary: {
+      ...mbgResult.summary,
+      norms: mbgResult.norms,
+      qualifiedPreview: mbgResult.items
+        .filter((item) => item.isMBGQualified)
+        .slice(0, 6),
+    },
     summary: {
       totalLms,
       lmsWithBusiness,
@@ -676,7 +696,7 @@ async function getIndividualLmDashboardData(
   const { financialYear, startDate, endDate, months } =
     getFinancialYearRange(requestedFy);
 
-  const [businesses, clubNorms] = await Promise.all([
+  const [businesses, clubNorms, mbgNorms] = await Promise.all([
     Business.find({
       userId,
       lmId: lm._id,
@@ -687,6 +707,7 @@ async function getIndividualLmDashboardData(
     ClubNorm.find({ userId, financialYear })
       .sort({ nbTarget: 1, createdAt: 1 })
       .lean(),
+    ensureMbgNormForUserFy(userId, financialYear),
   ]);
 
   const metrics = createEmptyMetrics();
@@ -741,6 +762,20 @@ async function getIndividualLmDashboardData(
       currentClub,
       nextClub,
       clubs,
+    },
+    mbg: {
+      financialYear,
+      norms: {
+        _id: mbgNorms._id,
+        financialYear,
+        minPolicies: mbgNorms.minPolicies,
+        minPremiumPerPolicy: mbgNorms.minPremiumPerPolicy,
+        minProtectionPolicies: mbgNorms.minProtectionPolicies,
+        minProtectionPremium: mbgNorms.minProtectionPremium,
+        qualificationOperator: mbgNorms.qualificationOperator,
+        isActive: mbgNorms.isActive !== false,
+      },
+      ...evaluateLmMbgQualification(lm, businesses, mbgNorms),
     },
     businesses: businesses.map((biz) => ({
       ...biz,
@@ -833,20 +868,22 @@ async function getReportsData(userId, options = {}) {
     policyQuery.policyType = options.policyType;
   }
 
-  const [lms, fyBusinesses, clubNorms, filteredPolicies] = await Promise.all([
-    LmRecord.find({ userId }).sort({ name: 1 }).lean(),
-    Business.find({
-      userId,
-      businessDate: { $gte: fyStart, $lte: fyEnd },
-    }).lean(),
-    ClubNorm.find({ userId, financialYear })
-      .sort({ nbTarget: 1, createdAt: 1 })
-      .lean(),
-    Business.find(policyQuery)
-      .populate('lmId', 'iaCode name mobileNumber')
-      .sort({ businessDate: -1, createdAt: -1 })
-      .lean(),
-  ]);
+  const [lms, fyBusinesses, clubNorms, filteredPolicies, mbgNorms] =
+    await Promise.all([
+      LmRecord.find({ userId }).sort({ name: 1 }).lean(),
+      Business.find({
+        userId,
+        businessDate: { $gte: fyStart, $lte: fyEnd },
+      }).lean(),
+      ClubNorm.find({ userId, financialYear })
+        .sort({ nbTarget: 1, createdAt: 1 })
+        .lean(),
+      Business.find(policyQuery)
+        .populate('lmId', 'iaCode name mobileNumber')
+        .sort({ businessDate: -1, createdAt: -1 })
+        .lean(),
+      ensureMbgNormForUserFy(userId, financialYear),
+    ]);
 
   const lmYtdMap = new Map();
   const lmMtdMap = new Map();
@@ -951,6 +988,13 @@ async function getReportsData(userId, options = {}) {
     return a.name.localeCompare(b.name);
   });
 
+  const mbgResult = buildMbgAgencyResult(
+    lms,
+    fyBusinesses,
+    mbgNorms,
+    financialYear
+  );
+
   return {
     financialYear,
     fyTitle: `${financialYear.slice(0, 4)}(April) to ${financialYear.slice(5)}(March)`,
@@ -966,6 +1010,12 @@ async function getReportsData(userId, options = {}) {
     clubMatrix: {
       rows: matrixRows,
       totals,
+    },
+    mbgReport: {
+      financialYear,
+      norms: mbgResult.norms,
+      summary: mbgResult.summary,
+      rows: mbgResult.items,
     },
     policiesReport: {
       items: filteredPolicies,

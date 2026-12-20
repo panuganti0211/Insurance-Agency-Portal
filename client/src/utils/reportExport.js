@@ -289,11 +289,94 @@ function appendPoliciesSheet(wb, reportData) {
   XLSX.utils.book_append_sheet(wb, wsPolicies, 'Policies Report');
 }
 
+export function buildMbgSheetData(reportData, mbgRowsOverride) {
+  const rows = Array.isArray(mbgRowsOverride)
+    ? mbgRowsOverride
+    : reportData?.mbgReport?.rows || [];
+  const financialYear = reportData?.financialYear || '';
+
+  const aoa = [
+    [
+      `MBG Qualification Report - FY ${financialYear} (${rows.length} LMs)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ],
+    [
+      'S.No.',
+      'Financial Year',
+      'IA Code',
+      'LM Name',
+      'Mobile Number',
+      'Total NOP',
+      'Total Premium',
+      'Eligible Policies',
+      'Eligible Protection Policies',
+      'Remaining Eligible Policies',
+      'Remaining Protection Policies',
+      'Qualification Method',
+      'MBG Status',
+    ],
+  ];
+
+  rows.forEach((row, index) => {
+    aoa.push([
+      index + 1,
+      row.financialYear || financialYear,
+      row.iaCode || '',
+      row.name || '',
+      row.mobileNumber || '',
+      row.totalNop || 0,
+      row.totalPremium || 0,
+      row.eligiblePoliciesCount || 0,
+      row.eligibleProtectionPoliciesCount || 0,
+      row.remainingEligiblePolicies || 0,
+      row.remainingProtectionPolicies || 0,
+      row.qualificationMethodLabel || 'Not Qualified',
+      row.isMBGQualified ? 'MBG Qualified' : `Not Qualified (${row.subStatus})`,
+    ]);
+  });
+
+  return aoa;
+}
+
+function appendMbgSheet(wb, reportData, mbgRowsOverride) {
+  const mbgAoa = buildMbgSheetData(reportData, mbgRowsOverride);
+  const wsMbg = XLSX.utils.aoa_to_sheet(mbgAoa);
+  wsMbg['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 12 } }];
+  wsMbg['!cols'] = [
+    { wch: 7 },
+    { wch: 14 },
+    { wch: 13 },
+    { wch: 28 },
+    { wch: 15 },
+    { wch: 11 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 24 },
+    { wch: 24 },
+    { wch: 26 },
+    { wch: 32 },
+    { wch: 24 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsMbg, 'MBG Qualification');
+}
+
 export function exportActiveExcel(
   activeTab,
   reportData,
   matrixRows,
-  visibleClubs
+  visibleClubs,
+  mbgRowsOverride
 ) {
   const wb = XLSX.utils.book_new();
   const safePeriod = reportData.monthKey || reportData.financialYear;
@@ -310,17 +393,29 @@ export function exportActiveExcel(
       wb,
       `LM_Premium_Reports_${reportData.financialYear}_${safePeriod}.xlsx`
     );
+  } else if (activeTab === 'mbg') {
+    appendMbgSheet(wb, reportData, mbgRowsOverride);
+    XLSX.writeFile(
+      wb,
+      `MBG_Qualification_Report_${reportData.financialYear}.xlsx`
+    );
   } else {
     appendPoliciesSheet(wb, reportData);
     XLSX.writeFile(wb, `Policies_Report_${reportData.financialYear}.xlsx`);
   }
 }
 
-export function exportCombinedExcel(reportData, matrixRows, visibleClubs) {
+export function exportCombinedExcel(
+  reportData,
+  matrixRows,
+  visibleClubs,
+  mbgRowsOverride
+) {
   const wb = XLSX.utils.book_new();
   appendMatrixSheet(wb, reportData, matrixRows, visibleClubs);
   appendPremiumSheet(wb, reportData, matrixRows);
   appendPoliciesSheet(wb, reportData);
+  appendMbgSheet(wb, reportData, mbgRowsOverride);
 
   const safePeriod = reportData.monthKey || reportData.financialYear;
   XLSX.writeFile(
@@ -333,7 +428,8 @@ export function exportActiveCsv(
   activeTab,
   reportData,
   matrixRows,
-  visibleClubs
+  visibleClubs,
+  mbgRowsOverride
 ) {
   let aoa;
   let suffix;
@@ -343,6 +439,9 @@ export function exportActiveCsv(
   } else if (activeTab === 'premium') {
     aoa = buildPremiumSheetData(reportData, matrixRows);
     suffix = 'LM_Premium_Reports';
+  } else if (activeTab === 'mbg') {
+    aoa = buildMbgSheetData(reportData, mbgRowsOverride);
+    suffix = 'MBG_Qualification';
   } else {
     aoa = buildPoliciesSheetData(reportData);
     suffix = 'Policies';

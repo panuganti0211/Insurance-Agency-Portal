@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: client/package-lock.json
 
@@ -55,6 +55,8 @@ jobs:
 
       - name: Sync Capacitor Android assets
         working-directory: client
+        env:
+          CAP_TELEMETRY_DISABLED: '1'
         run: npx cap sync android
 
       - name: Make Gradle wrapper executable

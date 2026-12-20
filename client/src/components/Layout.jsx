@@ -107,7 +107,7 @@ export default function Layout({
       >
         <div className="sidebar-header">
           <div className="sidebar-brand">
-            <span className="brand-mark">SB</span>
+            <span className="brand-mark">AP</span>
             {!sidebarCollapsed && (
               <div className="brand-text">
                 <strong>Agency Portal</strong>
@@ -171,7 +171,7 @@ export default function Layout({
         <header className="topbar">
           <div className="mobile-brand-bar">
             <div className="mobile-brand">
-              <span className="brand-mark brand-mark-sm">SB</span>
+              <span className="brand-mark brand-mark-sm">AP</span>
               <strong>Agency Portal</strong>
             </div>
 

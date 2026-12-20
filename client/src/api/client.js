@@ -116,6 +116,43 @@ export function fetchClubNorms(financialYear) {
   return request(`/api/club-norms${query}`);
 }
 
+export function fetchMbgNorms(financialYear) {
+  const query = financialYear
+    ? `?financialYear=${encodeURIComponent(financialYear)}`
+    : '';
+  return request(`/api/mbg-norms${query}`);
+}
+
+export function updateMbgNorms(payload) {
+  return request('/api/mbg-norms', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchMbgSummary(financialYear) {
+  const query = financialYear
+    ? `?financialYear=${encodeURIComponent(financialYear)}`
+    : '';
+  return request(`/api/mbg/summary${query}`);
+}
+
+export function fetchMbgLms({ financialYear, search = '', status = 'all' } = {}) {
+  const params = new URLSearchParams();
+  if (financialYear) params.set('financialYear', financialYear);
+  if (search) params.set('search', search);
+  if (status) params.set('status', status);
+  const query = params.toString();
+  return request(`/api/mbg/lms${query ? `?${query}` : ''}`);
+}
+
+export function fetchLmMbg(lmId, financialYear) {
+  const query = financialYear
+    ? `?financialYear=${encodeURIComponent(financialYear)}`
+    : '';
+  return request(`/api/mbg/lms/${encodeURIComponent(lmId)}${query}`);
+}
+
 export function fetchPolicyMasters() {
   return request('/api/policy-masters');
 }

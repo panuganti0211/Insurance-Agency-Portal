@@ -1,4 +1,4 @@
-package com.sbilife.agencyportal;
+package com.agencyportal.manager;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

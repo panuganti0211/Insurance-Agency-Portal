@@ -230,6 +230,8 @@ function AuthenticatedWorkspace({ user, onUserUpdated, onLogout }) {
           element={
             <LifeMitrasPage
               lms={lms}
+              financialYear={financialYear}
+              refreshKey={refreshKey}
               loading={loadingBase}
               onNewLm={() => setResourceModal({ mode: 'lm', item: null })}
               onEditLm={(item) => setResourceModal({ mode: 'lm', item })}

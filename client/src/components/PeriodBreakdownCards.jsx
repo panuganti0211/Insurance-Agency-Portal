@@ -79,6 +79,7 @@ function BreakdownCard({
   totalNb,
   totalNop,
   activationCount,
+  activationExtra,
   activationSubtitle,
   earnedMoney,
   earnedMoneyIncomplete,
@@ -112,22 +113,64 @@ function BreakdownCard({
         </span>
       </div>
 
-      <div className="period-activation-row">
-        <div className="period-activation-left">
-          <span className="period-activation-icon-box">
-            <Users size={15} />
-          </span>
-          <div>
-            <span className="period-activation-label">LM Activation Count</span>
-            <small className="period-activation-sub">
-              {activationSubtitle}
-            </small>
+      {activationExtra ? (
+        <div className="period-activation-split">
+          <div className="period-activation-row">
+            <div className="period-activation-left">
+              <span className="period-activation-icon-box">
+                <Users size={15} />
+              </span>
+              <div>
+                <span className="period-activation-label">
+                  LM Activation Count
+                </span>
+                <small className="period-activation-sub">
+                  {activationSubtitle}
+                </small>
+              </div>
+            </div>
+            <strong className="period-activation-value">
+              {activationCount ?? 0}
+            </strong>
+          </div>
+
+          <div className="period-activation-row">
+            <div className="period-activation-left">
+              <span className="period-activation-icon-box">
+                <TrendingUp size={15} />
+              </span>
+              <div>
+                <span className="period-activation-label">Month On Month</span>
+                <small className="period-activation-sub">
+                  Activations / 12 months
+                </small>
+              </div>
+            </div>
+            <strong className="period-activation-value">
+              {activationExtra} %
+            </strong>
           </div>
         </div>
-        <strong className="period-activation-value">
-          {activationCount ?? 0}
-        </strong>
-      </div>
+      ) : (
+        <div className="period-activation-row">
+          <div className="period-activation-left">
+            <span className="period-activation-icon-box">
+              <Users size={15} />
+            </span>
+            <div>
+              <span className="period-activation-label">
+                LM Activation Count
+              </span>
+              <small className="period-activation-sub">
+                {activationSubtitle}
+              </small>
+            </div>
+          </div>
+          <strong className="period-activation-value">
+            {activationCount ?? 0}
+          </strong>
+        </div>
+      )}
 
       <div className="period-earned-row">
         <div className="period-activation-left">
@@ -194,6 +237,7 @@ export default function PeriodBreakdownCards({
   const { mtd, ytd } = periods;
   const isMtd = mobileTab === 'mtd';
   const activePeriod = isMtd ? mtd : ytd;
+  const ytdActivationAvg = ((Number(ytd.activationCount) || 0) / 12).toFixed(2);
   const activeSubtitle = isMtd
     ? 'Unique writing LMs this month'
     : 'Cumulative monthly activations';
@@ -246,6 +290,7 @@ export default function PeriodBreakdownCards({
           totalNb={ytd.totalNb}
           totalNop={ytd.totalNop}
           activationCount={ytd.activationCount}
+          activationExtra={ytdActivationAvg}
           activationSubtitle="Cumulative monthly activations"
           earnedMoney={ytd.earnedMoney}
           earnedMoneyIncomplete={ytd.earnedMoneyIncomplete}
@@ -368,6 +413,25 @@ export default function PeriodBreakdownCards({
             <small className="mobile-stat-sub">{activeSubtitle}</small>
           </div>
         </div>
+
+        {!isMtd && (
+          <div className="period-activation-row mobile-mom-row">
+            <div className="period-activation-left">
+              <span className="period-activation-icon-box">
+                <TrendingUp size={15} />
+              </span>
+              <div>
+                <span className="period-activation-label">Month On Month</span>
+                <small className="period-activation-sub">
+                  Activations / 12 months
+                </small>
+              </div>
+            </div>
+            <strong className="period-activation-value">
+              {ytdActivationAvg} %
+            </strong>
+          </div>
+        )}
 
         <div className="period-earned-row mobile-earned-row">
           <div className="period-activation-left">

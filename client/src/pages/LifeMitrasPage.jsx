@@ -8,10 +8,14 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { fetchMbgLms } from '../api/client.js';
 import CustomSelect from '../components/CustomSelect.jsx';
+import MbgMedalBadge from '../components/MbgMedalBadge.jsx';
 
 export default function LifeMitrasPage({
   lms,
+  financialYear,
+  refreshKey,
   loading,
   onNewLm,
   onEditLm,
@@ -20,8 +24,30 @@ export default function LifeMitrasPage({
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [mobileFilter, setMobileFilter] = useState('all');
+  const [mbgMap, setMbgMap] = useState(new Map());
   const [openMenuId, setOpenMenuId] = useState(null);
   const listRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchMbgLms({ financialYear })
+      .then((res) => {
+        if (!active) return;
+        const map = new Map();
+        for (const item of res?.items || []) {
+          if (item?.lmId) {
+            map.set(String(item.lmId), item);
+          }
+        }
+        setMbgMap(map);
+      })
+      .catch(() => {
+        if (active) setMbgMap(new Map());
+      });
+    return () => {
+      active = false;
+    };
+  }, [financialYear, refreshKey]);
 
   useEffect(() => {
     if (!openMenuId) {
@@ -49,10 +75,14 @@ export default function LifeMitrasPage({
     const q = search.trim().toLowerCase();
     return lms.filter((lm) => {
       const hasMobile = Boolean(String(lm.mobileNumber || '').trim());
+      const isMbgQualified = Boolean(mbgMap.get(String(lm._id))?.isMBGQualified);
       if (mobileFilter === 'with_mobile' && !hasMobile) {
         return false;
       }
       if (mobileFilter === 'no_mobile' && hasMobile) {
+        return false;
+      }
+      if (mobileFilter === 'mbg_qualified' && !isMbgQualified) {
         return false;
       }
       if (!q) {
@@ -64,7 +94,7 @@ export default function LifeMitrasPage({
           .includes(q)
       );
     });
-  }, [lms, search, mobileFilter]);
+  }, [lms, search, mobileFilter, mbgMap]);
 
   return (
     <div className="stack-lg">
@@ -99,6 +129,7 @@ export default function LifeMitrasPage({
               value={mobileFilter}
               options={[
                 { value: 'all', label: `All LMs (${lms.length})` },
+                { value: 'mbg_qualified', label: 'MBG Qualified' },
                 { value: 'with_mobile', label: 'With Mobile' },
                 { value: 'no_mobile', label: 'Missing Mobile' },
               ]}
@@ -122,6 +153,7 @@ export default function LifeMitrasPage({
                 <thead>
                   <tr>
                     <th>IA Code</th>
+                    <th className="mbg-col" aria-label="MBG Status" />
                     <th>LM Name</th>
                     <th>Mobile Number</th>
                     <th className="action-col">Actions</th>
@@ -130,57 +162,68 @@ export default function LifeMitrasPage({
                 <tbody>
                   {filteredLms.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="table-empty">
+                      <td colSpan={5} className="table-empty">
                         No Life Mitras found.
                       </td>
                     </tr>
                   ) : (
-                    filteredLms.map((lm) => (
-                      <tr
-                        key={lm._id}
-                        className="clickable-row"
-                        onClick={() => navigate(`/lms/${lm._id}`)}
-                      >
-                        <td>
-                          <span className="code-badge">{lm.iaCode}</span>
-                        </td>
-                        <td>
-                          <strong>{lm.name}</strong>
-                        </td>
-                        <td>{lm.mobileNumber || '—'}</td>
-                        <td
-                          className="action-col"
-                          onClick={(e) => e.stopPropagation()}
+                    filteredLms.map((lm) => {
+                      const mbgInfo = mbgMap.get(String(lm._id));
+                      return (
+                        <tr
+                          key={lm._id}
+                          className="clickable-row"
+                          onClick={() => navigate(`/lms/${lm._id}`)}
                         >
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn-view"
-                              onClick={() => navigate(`/lms/${lm._id}`)}
-                            >
-                              <Eye size={14} />
-                              <span>View Dashboard</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-edit"
-                              onClick={() => onEditLm(lm)}
-                            >
-                              <Pencil size={14} />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-delete"
-                              onClick={() => onDeleteLm(lm)}
-                            >
-                              <Trash2 size={14} />
-                              <span>Delete</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                          <td>
+                            <span className="code-badge">{lm.iaCode}</span>
+                          </td>
+                          <td className="mbg-col">
+                            {mbgInfo?.isMBGQualified ? (
+                              <MbgMedalBadge
+                                size="md"
+                                title={`MBG Qualified — ${mbgInfo.qualificationMethodLabel}`}
+                              />
+                            ) : null}
+                          </td>
+                          <td>
+                            <strong>{lm.name}</strong>
+                          </td>
+                          <td>{lm.mobileNumber || '—'}</td>
+                          <td
+                            className="action-col"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="btn-view"
+                                onClick={() => navigate(`/lms/${lm._id}`)}
+                              >
+                                <Eye size={14} />
+                                <span>View Dashboard</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-edit"
+                                onClick={() => onEditLm(lm)}
+                              >
+                                <Pencil size={14} />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-delete"
+                                onClick={() => onDeleteLm(lm)}
+                              >
+                                <Trash2 size={14} />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -192,6 +235,7 @@ export default function LifeMitrasPage({
               ) : (
                 filteredLms.map((lm) => {
                   const menuOpen = openMenuId === lm._id;
+                  const mbgInfo = mbgMap.get(String(lm._id));
                   return (
                     <div
                       key={lm._id}
@@ -199,13 +243,21 @@ export default function LifeMitrasPage({
                       onClick={() => navigate(`/lms/${lm._id}`)}
                     >
                       <div className="mobile-list-main">
-                        <strong className="mobile-list-title">{lm.name}</strong>
-                        <div className="mobile-list-meta">
-                          <span className="code-badge">IA: {lm.iaCode}</span>
-                          {lm.mobileNumber && (
-                            <span>{lm.mobileNumber}</span>
-                          )}
+                        <div className="mobile-lm-top-inline">
+                          <span className="code-badge">{lm.iaCode}</span>
+                          {mbgInfo?.isMBGQualified ? (
+                            <MbgMedalBadge
+                              size="sm"
+                              title={`MBG Qualified — ${mbgInfo.qualificationMethodLabel}`}
+                            />
+                          ) : null}
+                          <strong className="mobile-list-title">{lm.name}</strong>
                         </div>
+                        {lm.mobileNumber ? (
+                          <div className="mobile-list-meta">
+                            <span>{lm.mobileNumber}</span>
+                          </div>
+                        ) : null}
                       </div>
 
                       <div

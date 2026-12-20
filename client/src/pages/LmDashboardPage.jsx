@@ -280,7 +280,7 @@ export default function LmDashboardPage({
             <p className="muted-text">
               Loaded dynamically from configured MongoDB Club Norms for{' '}
               {formatFinancialYearLabel(data.financialYear)}. Provisional until
-              official SBI Life weightage rules are configured.
+              official insurer weightage rules are configured.
             </p>
           </div>
           <button

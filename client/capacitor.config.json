@@ -1,5 +1,5 @@
 {
-  "appId": "com.sbilife.agencyportal",
+  "appId": "com.agencyportal.manager",
   "appName": "Agency Portal",
   "webDir": "dist",
   "android": {
