@@ -6,6 +6,7 @@ const { isGoogleOAuthConfigured } = require('../config/passport');
 const { requireAuth } = require('../middleware/auth');
 const { isMailerConfigured, sendPasswordResetEmail } = require('../utils/mailer');
 const { hashPassword, verifyPassword } = require('../utils/password');
+const { signSessionToken } = require('../utils/sessionToken');
 
 const router = express.Router();
 
@@ -35,9 +36,25 @@ function establishSession(req, user) {
       if (err) {
         return reject(err);
       }
+      if (req.session && typeof req.session.save === 'function') {
+        return req.session.save((saveErr) => {
+          if (saveErr) {
+            return reject(saveErr);
+          }
+          return resolve();
+        });
+      }
       return resolve();
     });
   });
+}
+
+function getBearerSessionToken(req) {
+  const secret = req.app?.locals?.sessionSecret || process.env.SESSION_SECRET;
+  if (!req.sessionID || !secret) {
+    return '';
+  }
+  return signSessionToken(req.sessionID, secret);
 }
 
 function hashResetToken(rawToken) {
@@ -80,7 +97,10 @@ router.post('/signup', async (req, res, next) => {
     });
 
     await establishSession(req, user);
-    return res.status(201).json({ user: formatUser(user, true) });
+    return res.status(201).json({
+      user: formatUser(user, true),
+      sessionToken: getBearerSessionToken(req),
+    });
   } catch (error) {
     return next(error);
   }
@@ -118,7 +138,10 @@ router.post('/login', async (req, res, next) => {
     }
 
     await establishSession(req, user);
-    return res.json({ user: formatUser(user, true) });
+    return res.json({
+      user: formatUser(user, true),
+      sessionToken: getBearerSessionToken(req),
+    });
   } catch (error) {
     return next(error);
   }
@@ -307,6 +330,7 @@ router.get('/me', async (req, res, next) => {
       authenticated: true,
       oauthConfigured: isGoogleOAuthConfigured(),
       user: formatUser(req.user, hasPassword),
+      sessionToken: getBearerSessionToken(req),
     });
   } catch (error) {
     return next(error);
@@ -314,25 +338,41 @@ router.get('/me', async (req, res, next) => {
 });
 
 router.post('/logout', (req, res, next) => {
-  req.logout((err) => {
-    if (err) {
-      return next(err);
-    }
-    req.session.destroy((destroyErr) => {
+  const bearerSessionId = req._bearerSessionId;
+  const sessionStore = req.app?.locals?.sessionStore;
+
+  const finishLogout = () => {
+    const cookieSecure = process.env.COOKIE_SECURE
+      ? process.env.COOKIE_SECURE === 'true'
+      : process.env.NODE_ENV === 'production';
+    const cookieSameSite =
+      process.env.COOKIE_SAME_SITE || (cookieSecure ? 'none' : 'lax');
+    res.clearCookie('connect.sid', {
+      httpOnly: true,
+      sameSite: cookieSameSite,
+      secure: cookieSecure,
+    });
+    return res.json({ success: true });
+  };
+
+  if (bearerSessionId && sessionStore) {
+    return sessionStore.destroy(bearerSessionId, (destroyErr) => {
       if (destroyErr) {
         return next(destroyErr);
       }
-      const cookieSecure = process.env.COOKIE_SECURE
-        ? process.env.COOKIE_SECURE === 'true'
-        : process.env.NODE_ENV === 'production';
-      const cookieSameSite =
-        process.env.COOKIE_SAME_SITE || (cookieSecure ? 'none' : 'lax');
-      res.clearCookie('connect.sid', {
-        httpOnly: true,
-        sameSite: cookieSameSite,
-        secure: cookieSecure,
-      });
-      return res.json({ success: true });
+      return finishLogout();
+    });
+  }
+
+  return req.logout((err) => {
+    if (err) {
+      return next(err);
+    }
+    return req.session.destroy((destroyErr) => {
+      if (destroyErr) {
+        return next(destroyErr);
+      }
+      return finishLogout();
     });
   });
 });

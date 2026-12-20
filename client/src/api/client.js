@@ -1,16 +1,58 @@
 const API_BASE = import.meta.env.VITE_API_URL || '';
+const APK_TOKEN_STORAGE_KEY = 'agp_apk_session_token';
+
+function shouldUseTokenFallback() {
+  if (API_BASE) {
+    return true;
+  }
+  return Boolean(
+    typeof window !== 'undefined' &&
+      window.Capacitor?.isNativePlatform?.()
+  );
+}
+
+function getStoredSessionToken() {
+  if (!shouldUseTokenFallback() || typeof window === 'undefined') {
+    return '';
+  }
+  try {
+    return window.localStorage.getItem(APK_TOKEN_STORAGE_KEY) || '';
+  } catch (_err) {
+    return '';
+  }
+}
+
+function setStoredSessionToken(token) {
+  if (!shouldUseTokenFallback() || typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (token) {
+      window.localStorage.setItem(APK_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(APK_TOKEN_STORAGE_KEY);
+    }
+  } catch (_err) {
+    // Ignore storage quota / private mode errors
+  }
+}
 
 async function request(path, options = {}) {
+  const token = getStoredSessionToken();
   const response = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
     ...options,
   });
 
   const payload = await response.json().catch(() => ({}));
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    setStoredSessionToken('');
+  }
   if (!response.ok) {
     throw new Error(payload.error || `Request failed (${response.status})`);
   }
@@ -23,25 +65,44 @@ export function getGoogleLoginUrl() {
 }
 
 export function getAuthStatus() {
-  return request('/auth/me');
-}
-
-export function signupUser(data) {
-  return request('/auth/signup', {
-    method: 'POST',
-    body: JSON.stringify(data),
+  return request('/auth/me').then((res) => {
+    if (res?.sessionToken) {
+      setStoredSessionToken(res.sessionToken);
+    } else if (res?.authenticated === false) {
+      setStoredSessionToken('');
+    }
+    return res;
   });
 }
 
-export function loginUser(data) {
-  return request('/auth/login', {
+export async function signupUser(data) {
+  const res = await request('/auth/signup', {
     method: 'POST',
     body: JSON.stringify(data),
   });
+  if (res?.sessionToken) {
+    setStoredSessionToken(res.sessionToken);
+  }
+  return res;
 }
 
-export function logoutUser() {
-  return request('/auth/logout', { method: 'POST' });
+export async function loginUser(data) {
+  const res = await request('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  if (res?.sessionToken) {
+    setStoredSessionToken(res.sessionToken);
+  }
+  return res;
+}
+
+export async function logoutUser() {
+  try {
+    return await request('/auth/logout', { method: 'POST' });
+  } finally {
+    setStoredSessionToken('');
+  }
 }
 
 export function changePassword(data) {
