@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: 'Hosted backend base URL (e.g. https://agency-portal.onrender.com)'
+        description: 'Hosted backend base URL (e.g. https://insurance-agency-portal.onrender.com)'
         required: false
         default: ''
   push:
@@ -36,8 +36,12 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_MANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Install client dependencies
         working-directory: client
@@ -46,7 +50,7 @@ jobs:
       - name: Build web bundle for APK
         working-directory: client
         env:
-          VITE_API_URL: ${{ github.event.inputs.api_url || vars.VITE_API_URL || '' }}
+          VITE_API_URL: ${{ github.event.inputs.api_url || vars.VITE_API_URL || 'https://insurance-agency-portal.onrender.com' }}
         run: npm run build
 
       - name: Sync Capacitor Android assets
