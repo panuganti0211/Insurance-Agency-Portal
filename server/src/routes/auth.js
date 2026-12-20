@@ -12,7 +12,11 @@ const router = express.Router();
 const RESET_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 function getClientUrl() {
-  return process.env.CLIENT_URL || 'http://localhost:5173';
+  return (
+    process.env.CLIENT_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    'http://localhost:5173'
+  ).replace(/\/+$/, '');
 }
 
 function formatUser(user, hasPassword = false) {

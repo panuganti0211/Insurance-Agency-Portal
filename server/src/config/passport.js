@@ -47,7 +47,9 @@ function configurePassport() {
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL:
           process.env.GOOGLE_CALLBACK_URL ||
-          'http://localhost:5000/auth/google/callback',
+          (process.env.RENDER_EXTERNAL_URL
+            ? `${process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, '')}/auth/google/callback`
+            : 'http://localhost:5000/auth/google/callback'),
       },
       async (_accessToken, _refreshToken, profile, done) => {
         try {

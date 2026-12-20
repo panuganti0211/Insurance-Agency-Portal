@@ -19,17 +19,24 @@ const policyMasterRoutes = require('./routes/policyMasters');
 const analyticsRoutes = require('./routes/analytics');
 
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const CLIENT_URL =
+  process.env.CLIENT_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  'http://localhost:5173';
 const MONGO_URI =
   process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/vishnu_mern';
 const SESSION_SECRET =
   process.env.SESSION_SECRET || 'dev_secret_change_in_production';
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
+function normalizeOrigin(raw) {
+  return String(raw || '').trim().replace(/\/+$/, '');
+}
+
 function buildAllowedOrigins() {
-  const configured = `${CLIENT_URL},${process.env.ALLOWED_ORIGINS || ''}`
+  const configured = `${CLIENT_URL},${process.env.RENDER_EXTERNAL_URL || ''},${process.env.ALLOWED_ORIGINS || ''}`
     .split(',')
-    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
     .filter(Boolean);
 
   return new Set([
@@ -58,14 +65,17 @@ async function startServer() {
     process.env.COOKIE_SAME_SITE || (cookieSecure ? 'none' : 'lax');
 
   app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin || allowedOrigins.has(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error(`CORS blocked for origin: ${origin}`));
-      },
-      credentials: true,
+    cors((req, callback) => {
+      const origin = normalizeOrigin(req.get('origin'));
+      const host = req.get('host');
+      const isSameOrigin =
+        Boolean(host) &&
+        (origin === `https://${host}` || origin === `http://${host}`);
+
+      if (!origin || isSameOrigin || allowedOrigins.has(origin)) {
+        return callback(null, { origin: true, credentials: true });
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
     })
   );
   app.use(express.json());
