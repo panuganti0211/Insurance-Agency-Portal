@@ -1,5 +1,6 @@
 import XLSX from 'xlsx-js-style';
 import { formatDateIn } from './financialYear.js';
+import { getClubAppearance } from './clubAppearance.js';
 
 const BORDER_THIN = {
   top: { style: 'thin', color: { rgb: 'CBD5E1' } },
@@ -16,7 +17,16 @@ const BORDER_TOTAL = {
 };
 
 const INR_NUM_FMT = '#,##,##0';
-const INR_DEC_FMT = '#,##,##0.##';
+const INR_DEC_FMT = INR_NUM_FMT;
+
+function toWholeRupees(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    return 0;
+  }
+  const rounded = Math.round(num);
+  return rounded === 0 ? 0 : rounded;
+}
 
 const STYLE_TITLE = {
   font: { name: 'Calibri', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
@@ -169,7 +179,7 @@ export function buildMatrixSheetData(reportData, matrixRows) {
     'Policies',
     'Premium',
     'Premium',
-    'Present Club',
+    'PRESENT CLUB\n(Achievement)',
     'Target Club',
     'NB Shortfall',
     'Protection Shortfall',
@@ -183,19 +193,23 @@ export function buildMatrixSheetData(reportData, matrixRows) {
       row.name,
       row.iaCode,
       row.nop || 0,
-      row.ytdNb || 0,
-      row.ytdProtection || 0,
+      toWholeRupees(row.ytdNb),
+      toWholeRupees(row.ytdProtection),
       row.highestClub || 'NO',
       nextClub
         ? nextClub.clubName
         : row.highestClubAchieved
           ? 'Highest Club Achieved'
           : 'NO',
-      nextClub ? (nextClub.nbAchieved ? 'Achieved' : nextClub.nbDelta) : 'Achieved',
+      nextClub
+        ? nextClub.nbAchieved
+          ? 'Achieved'
+          : toWholeRupees(nextClub.nbDelta)
+        : 'Achieved',
       nextClub
         ? nextClub.protectionAchieved
           ? 'Achieved'
-          : nextClub.protectionDelta
+          : toWholeRupees(nextClub.protectionDelta)
         : 'Achieved',
       nextClub
         ? nextClub.nopAchieved
@@ -218,8 +232,8 @@ export function buildMatrixSheetData(reportData, matrixRows) {
     `TOTAL (${matrixRows.length} LMs)`,
     '',
     totals.nop,
-    totals.ytdNb,
-    totals.ytdProtection,
+    toWholeRupees(totals.ytdNb),
+    toWholeRupees(totals.ytdProtection),
     '',
     '',
     '',
@@ -262,11 +276,11 @@ function buildPremiumSheetData(reportData, matrixRows) {
     row.name,
     row.iaCode,
     row.mtdNop || 0,
-    row.mtdNb || 0,
-    row.mtdProtection || 0,
+    toWholeRupees(row.mtdNb),
+    toWholeRupees(row.mtdProtection),
     row.nop || 0,
-    row.ytdNb || 0,
-    row.ytdProtection || 0,
+    toWholeRupees(row.ytdNb),
+    toWholeRupees(row.ytdProtection),
   ]);
 
   const totals = matrixRows.reduce(
@@ -292,11 +306,11 @@ function buildPremiumSheetData(reportData, matrixRows) {
     `TOTAL (${matrixRows.length} LMs)`,
     '',
     totals.mtdNop,
-    totals.mtdNb,
-    totals.mtdProtection,
+    toWholeRupees(totals.mtdNb),
+    toWholeRupees(totals.mtdProtection),
     totals.nop,
-    totals.ytdNb,
-    totals.ytdProtection,
+    toWholeRupees(totals.ytdNb),
+    toWholeRupees(totals.ytdProtection),
   ];
 
   return [titleRow, groupRow, subRow, ...rows, totalRow];
@@ -335,9 +349,9 @@ function buildPoliciesSheetData(reportData) {
       biz.lmId?.name || '',
       biz.customerName,
       biz.policyName || biz.policyNumber || '',
-      Number(biz.premium) || 0,
+      toWholeRupees(biz.premium),
       hasPct ? Number(biz.commissionPercentage) : '',
-      hasAmt ? Number(biz.commissionAmount) : '',
+      hasAmt ? toWholeRupees(biz.commissionAmount) : '',
       biz.policyType,
       formatDateIn(biz.businessDate || biz.createdAt),
     ];
@@ -348,9 +362,9 @@ function buildPoliciesSheetData(reportData) {
     '',
     '',
     `${reportData.policiesReport.summary.totalNop} Policies`,
-    reportData.policiesReport.summary.totalNb,
+    toWholeRupees(reportData.policiesReport.summary.totalNb),
     '',
-    Math.round(totalCommission * 100) / 100,
+    toWholeRupees(totalCommission),
     '',
     '',
   ];
@@ -405,7 +419,7 @@ export function buildMbgSheetData(reportData, mbgRowsOverride) {
       row.name || '',
       row.mobileNumber || '',
       row.totalNop || 0,
-      row.totalPremium || 0,
+      toWholeRupees(row.totalPremium),
       row.eligiblePoliciesCount || 0,
       row.eligibleProtectionPoliciesCount || 0,
       row.remainingEligiblePolicies || 0,
@@ -446,49 +460,63 @@ function appendMatrixSheet(wb, reportData, matrixRows) {
   ws['!rows'] = [
     { hpt: 28 },
     { hpt: 22 },
-    { hpt: 22 },
+    { hpt: 28 },
     ...Array.from({ length: Math.max(0, rowCount - 4) }, () => ({ hpt: 20 })),
     { hpt: 23 },
   ];
 
+  const presentHeaderStyle = {
+    ...headerStyle('134E4A', 'FFFFFF'),
+    border: {
+      top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+      bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+      left: { style: 'medium', color: { rgb: '0F3F3C' } },
+      right: { style: 'medium', color: { rgb: '0F3F3C' } },
+    },
+  };
+
   styleRange(ws, 0, 0, 0, 9, STYLE_TITLE);
   styleRange(ws, 1, 2, 0, 4, headerStyle('1E3A5F', 'FFFFFF'));
-  styleRange(ws, 1, 2, 5, 5, headerStyle('0F766E', 'FFFFFF'));
   styleRange(ws, 1, 1, 6, 9, headerStyle('0D9488', 'FFFFFF'));
   styleRange(ws, 2, 2, 2, 4, headerStyle('F1F5F9', '0F2942'));
-  styleRange(ws, 2, 2, 5, 9, headerStyle('F1F5F9', '0F2942'));
+  styleRange(ws, 2, 2, 6, 9, headerStyle('F1F5F9', '0F2942'));
+  styleRange(ws, 1, 2, 5, 5, presentHeaderStyle);
 
   for (let r = 3; r < rowCount - 1; r += 1) {
     const isEven = (r - 3) % 2 === 1;
     ensureCell(ws, r, 0).s = dataCellStyle({ isEven, bold: true });
-    ensureCell(ws, r, 1).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 1).s = dataCellStyle({ isEven });
     ensureCell(ws, r, 2).s = dataCellStyle({
       isEven,
-      align: 'right',
       bold: true,
       numFmt: INR_NUM_FMT,
     });
     ensureCell(ws, r, 3).s = dataCellStyle({
       isEven,
-      align: 'right',
       bold: true,
       numFmt: INR_DEC_FMT,
     });
     ensureCell(ws, r, 4).s = dataCellStyle({
       isEven,
-      align: 'right',
       numFmt: INR_DEC_FMT,
     });
 
     const presentCell = ensureCell(ws, r, 5);
-    const hasClub = presentCell.v && presentCell.v !== 'NO';
-    presentCell.s = dataCellStyle({
-      isEven,
-      align: 'center',
-      bold: hasClub,
-      bgHex: hasClub ? 'DCFCE7' : null,
-      textHex: hasClub ? '15803D' : '64748B',
-    });
+    const clubStyle = getClubAppearance(presentCell.v);
+    presentCell.s = {
+      ...dataCellStyle({
+        isEven,
+        bold: clubStyle.isQualified,
+        bgHex: clubStyle.bgHex,
+        textHex: clubStyle.textHex,
+      }),
+      border: {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'medium', color: { rgb: '94A3B8' } },
+        right: { style: 'medium', color: { rgb: '94A3B8' } },
+      },
+    };
 
     ensureCell(ws, r, 6).s = dataCellStyle({
       isEven,

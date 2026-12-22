@@ -4183,6 +4183,70 @@ button:disabled {
   text-align: center;
 }
 
+/* Club-Specific Present Club Header & Full-Cell Highlighting */
+th.present-club-header,
+.report-sheet .matrix-group-row th.present-club-header,
+.report-sheet .matrix-sub-row th.present-club-header {
+  background-color: #134e4a !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-left: 1.5px solid #0f3f3c !important;
+  border-right: 1.5px solid #0f3f3c !important;
+}
+
+th.present-club-header small {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.present-club-sort-btn {
+  width: 100%;
+  justify-content: center;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.present-club-sort-btn .sort-icon.muted {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+td.present-club-cell {
+  text-align: center !important;
+  vertical-align: middle !important;
+  border-left: 1.5px solid #94a3b8 !important;
+  border-right: 1.5px solid #94a3b8 !important;
+  box-shadow: none !important;
+  background-image: none !important;
+  transition: none !important;
+}
+
+td.present-club-cell.is-achieved {
+  font-weight: 700;
+}
+
+td.present-club-cell.is-unqualified {
+  font-weight: 600;
+}
+
+.present-club-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.present-club-highlight-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.club-tags .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* MbgListsModal */
 .modal-card.modal-wide.mbg-list-modal {
   max-width: min(1240px, 95vw);

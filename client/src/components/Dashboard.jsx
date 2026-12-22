@@ -25,7 +25,9 @@ function formatPremium(amount) {
   if (!Number.isFinite(numeric)) {
     return amount;
   }
-  return numeric.toLocaleString('en-IN');
+  return (Math.round(numeric) || 0).toLocaleString('en-IN', {
+    maximumFractionDigits: 0,
+  });
 }
 
 function formatBusinessDate(rawDate) {

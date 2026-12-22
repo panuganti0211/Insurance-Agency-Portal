@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Award,
   BarChart3,
   ChevronDown,
   Download,
@@ -20,6 +21,10 @@ import {
   formatDateIn,
   formatIndianNumber,
 } from '../utils/financialYear.js';
+import {
+  getClubAppearance,
+  getClubCellInlineStyle,
+} from '../utils/clubAppearance.js';
 import {
   exportActiveCsv,
   exportActiveExcel,
@@ -568,15 +573,15 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                     YTD PROTECTION
                     <small>Premium</small>
                   </th>
-                  <th className="club-group-th">CLUB</th>
+                  <th className="club-group-th present-club-header">CLUB</th>
                   <th colSpan={4} className="club-group-th">
                     REQUIRED / SHORTFALL FOR TARGET CLUB
                   </th>
                 </tr>
                 <tr className="matrix-sub-row">
-                  <th>
+                  <th className="present-club-header">
                     PRESENT CLUB
-                    <small>Achieved</small>
+                    <small>Achievement</small>
                   </th>
                   <th>
                     TARGET CLUB
@@ -626,16 +631,22 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                         <td className="num-col">
                           {formatIndianNumber(row.ytdProtection)}
                         </td>
-                        <td>
-                          <span
-                            className={`badge ${
-                              row.highestClub !== 'NO'
-                                ? 'badge-green'
-                                : 'badge-muted'
-                            }`}
-                          >
-                            {row.highestClub}
-                          </span>
+                        <td
+                          className={`present-club-cell ${
+                            getClubAppearance(row.highestClub).isQualified
+                              ? 'is-achieved'
+                              : 'is-unqualified'
+                          }`}
+                          style={getClubCellInlineStyle(row.highestClub)}
+                        >
+                          {getClubAppearance(row.highestClub).isQualified ? (
+                            <span className="present-club-content">
+                              <Award size={14} aria-hidden="true" />
+                              <span>{row.highestClub}</span>
+                            </span>
+                          ) : (
+                            <span>NO</span>
+                          )}
                         </td>
                         <td>
                           {nextClub ? (

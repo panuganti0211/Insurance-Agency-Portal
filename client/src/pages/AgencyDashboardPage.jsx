@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Award,
   ChevronRight,
   Eye,
   Plus,
@@ -32,6 +33,10 @@ import {
   formatCurrencyInr,
   formatFinancialYearLabel,
 } from '../utils/financialYear.js';
+import {
+  getClubAppearance,
+  getClubCellInlineStyle,
+} from '../utils/clubAppearance.js';
 
 const PAGE_SIZE = 15;
 
@@ -676,10 +681,16 @@ export default function AgencyDashboardPage({
                   <Bar
                     dataKey="lmCount"
                     name="LMs"
-                    fill="#0f2942"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={30}
-                  />
+                  >
+                    {data.charts.clubSummary.map((entry) => (
+                      <Cell
+                        key={entry.clubName}
+                        fill={getClubAppearance(entry.clubName).accent}
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -814,10 +825,10 @@ export default function AgencyDashboardPage({
                     <SortIcon active={sortBy === 'nop'} direction={sortDir} />
                   </button>
                 </th>
-                <th>
+                <th className="present-club-header">
                   <button
                     type="button"
-                    className="sort-btn"
+                    className="sort-btn present-club-sort-btn"
                     onClick={() => handleSort('currentClub')}
                   >
                     Present Club{' '}
@@ -870,13 +881,21 @@ export default function AgencyDashboardPage({
                       {formatCurrencyInr(lm.protectionBusiness)}
                     </td>
                     <td className="num-col">{lm.nop}</td>
-                    <td>
-                      {lm.currentClub ? (
-                        <span className="badge badge-green">
-                          {lm.currentClub}
+                    <td
+                      className={`present-club-cell ${
+                        getClubAppearance(lm.currentClub).isQualified
+                          ? 'is-achieved'
+                          : 'is-unqualified'
+                      }`}
+                      style={getClubCellInlineStyle(lm.currentClub)}
+                    >
+                      {getClubAppearance(lm.currentClub).isQualified ? (
+                        <span className="present-club-content">
+                          <Award size={14} aria-hidden="true" />
+                          <span>{lm.currentClub}</span>
                         </span>
                       ) : (
-                        <span className="badge badge-muted">None</span>
+                        <span>NO</span>
                       )}
                     </td>
                     <td>

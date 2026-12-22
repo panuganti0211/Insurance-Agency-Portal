@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   Award,
   CheckCircle2,
   ChevronDown,
@@ -21,6 +20,7 @@ import {
   formatDateIn,
   formatFinancialYearLabel,
 } from '../utils/financialYear.js';
+import { getClubCellInlineStyle } from '../utils/clubAppearance.js';
 
 function ProgressMetric({ label, achievedText, requiredText, remainingText, percent }) {
   const isComplete = percent >= 100;
@@ -168,15 +168,6 @@ export default function LmDashboardPage({
   return (
     <div className="stack-lg">
       <section className="lm-switcher-bar">
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => navigate('/')}
-        >
-          <ArrowLeft size={16} />
-          <span>Agency Dashboard</span>
-        </button>
-
         <div className="lm-switcher-control">
           <span className="lm-switcher-label">Switch Life Mitra</span>
           <SearchableLmSelect
@@ -218,25 +209,6 @@ export default function LmDashboardPage({
               <Phone size={14} />
               <span>{lm.mobileNumber || 'Mobile number not provided'}</span>
             </p>
-          </div>
-        </div>
-
-        <div className="lm-club-highlights">
-          <div className="highlight-box highlight-green">
-            <span>Present Club</span>
-            <strong>
-              {clubTracker.currentClub ? clubTracker.currentClub.clubName : 'NO'}
-            </strong>
-          </div>
-          <div className="highlight-box highlight-amber">
-            <span>Target Club</span>
-            <strong>
-              {clubTracker.nextClub
-                ? clubTracker.nextClub.clubName
-                : clubTracker.highestClubAchieved
-                  ? 'Highest Club Achieved'
-                  : 'None'}
-            </strong>
           </div>
         </div>
       </section>
@@ -386,8 +358,12 @@ export default function LmDashboardPage({
                         <h4>{club.clubName}</h4>
                         <div className="club-tags">
                           {isHighest && (
-                            <span className="badge badge-green">
-                              Highest Qualifying
+                            <span
+                              className="badge"
+                              style={getClubCellInlineStyle(club.clubName)}
+                            >
+                              <Award size={12} aria-hidden="true" />
+                              <span>Highest Qualifying</span>
                             </span>
                           )}
                           {isNext && (

@@ -58,7 +58,7 @@ export function getFinancialYearOptions(date = new Date()) {
 }
 
 /**
- * Formats INR currency using Indian numbering system (₹14,20,828.28).
+ * Formats INR currency using Indian numbering system in whole rupees without paisa (e.g. "₹14,20,828").
  * @param {number} amount
  */
 export function formatCurrencyInr(amount) {
@@ -66,12 +66,13 @@ export function formatCurrencyInr(amount) {
   if (!Number.isFinite(value)) {
     return '₹0';
   }
+  const rounded = Math.round(value) || 0;
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(value);
+    maximumFractionDigits: 0,
+  }).format(rounded);
 }
 
 /**
@@ -91,7 +92,7 @@ export function formatNbAmount(amount) {
 }
 
 /**
- * Formats numbers using Indian digit grouping (e.g. 1,50,000).
+ * Formats whole rupee numbers using Indian digit grouping without decimals (e.g. 1,50,000).
  * @param {number} amount
  */
 export function formatIndianNumber(amount) {
@@ -99,7 +100,8 @@ export function formatIndianNumber(amount) {
   if (!Number.isFinite(value)) {
     return String(amount);
   }
-  return value.toLocaleString('en-IN');
+  const rounded = Math.round(value) || 0;
+  return rounded.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 
 /**

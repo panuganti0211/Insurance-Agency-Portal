@@ -24,6 +24,35 @@ const TYPE_META = [
 const EARNED_MONEY_TOOLTIP =
   'Calculated LM commission based on Policy Master rates, not verified payments.';
 
+function EarnedMoneyRow({
+  earnedMoney,
+  earnedMoneyIncomplete,
+  className = '',
+  incompleteText = 'Incomplete: some policies lack commission mapping',
+}) {
+  return (
+    <div className={`period-earned-row ${className}`.trim()}>
+      <div className="period-activation-left">
+        <span className="period-earned-icon-box">
+          <Wallet size={15} />
+        </span>
+        <div>
+          <div className="period-earned-label-row">
+            <span className="period-activation-label">Earned Money</span>
+            <EarnedMoneyTooltipButton />
+          </div>
+          <small className="period-activation-sub">
+            {earnedMoneyIncomplete ? incompleteText : 'Calculated LM commission'}
+          </small>
+        </div>
+      </div>
+      <strong className="period-earned-value">
+        {formatCurrencyInr(earnedMoney ?? 0)}
+      </strong>
+    </div>
+  );
+}
+
 function EarnedMoneyTooltipButton() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -113,6 +142,11 @@ function BreakdownCard({
         </span>
       </div>
 
+      <EarnedMoneyRow
+        earnedMoney={earnedMoney}
+        earnedMoneyIncomplete={earnedMoneyIncomplete}
+      />
+
       {activationExtra ? (
         <div className="period-activation-split">
           <div className="period-activation-row">
@@ -171,28 +205,6 @@ function BreakdownCard({
           </strong>
         </div>
       )}
-
-      <div className="period-earned-row">
-        <div className="period-activation-left">
-          <span className="period-earned-icon-box">
-            <Wallet size={15} />
-          </span>
-          <div>
-            <div className="period-earned-label-row">
-              <span className="period-activation-label">Earned Money</span>
-              <EarnedMoneyTooltipButton />
-            </div>
-            <small className="period-activation-sub">
-              {earnedMoneyIncomplete
-                ? 'Incomplete: some policies lack commission mapping'
-                : 'Calculated LM commission'}
-            </small>
-          </div>
-        </div>
-        <strong className="period-earned-value">
-          {formatCurrencyInr(earnedMoney ?? 0)}
-        </strong>
-      </div>
 
       <div className="period-types-grid">
         {TYPE_META.map((item) => {
@@ -393,6 +405,13 @@ export default function PeriodBreakdownCards({
           </strong>
         </div>
 
+        <EarnedMoneyRow
+          earnedMoney={activePeriod.earnedMoney}
+          earnedMoneyIncomplete={activePeriod.earnedMoneyIncomplete}
+          className="mobile-earned-row"
+          incompleteText="Incomplete: missing policy commission"
+        />
+
         <div className="mobile-overview-stats">
           <div className="mobile-overview-stat-box">
             <span className="mobile-stat-title">Policies (NOP)</span>
@@ -432,28 +451,6 @@ export default function PeriodBreakdownCards({
             </strong>
           </div>
         )}
-
-        <div className="period-earned-row mobile-earned-row">
-          <div className="period-activation-left">
-            <span className="period-earned-icon-box">
-              <Wallet size={15} />
-            </span>
-            <div>
-              <div className="period-earned-label-row">
-                <span className="period-activation-label">Earned Money</span>
-                <EarnedMoneyTooltipButton />
-              </div>
-              <small className="period-activation-sub">
-                {activePeriod.earnedMoneyIncomplete
-                  ? 'Incomplete: missing policy commission'
-                  : 'Calculated LM commission'}
-              </small>
-            </div>
-          </div>
-          <strong className="period-earned-value">
-            {formatCurrencyInr(activePeriod.earnedMoney ?? 0)}
-          </strong>
-        </div>
 
         <div className="mobile-breakdown-accordion">
           <button
