@@ -1,5 +1,87 @@
-import * as XLSX from 'xlsx';
-import { formatDateIn, formatIndianNumber } from './financialYear.js';
+import XLSX from 'xlsx-js-style';
+import { formatDateIn } from './financialYear.js';
+
+const BORDER_THIN = {
+  top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  right: { style: 'thin', color: { rgb: 'CBD5E1' } },
+};
+
+const BORDER_TOTAL = {
+  top: { style: 'medium', color: { rgb: '0F2942' } },
+  bottom: { style: 'double', color: { rgb: '0F2942' } },
+  left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+  right: { style: 'thin', color: { rgb: 'CBD5E1' } },
+};
+
+const INR_NUM_FMT = '#,##,##0';
+const INR_DEC_FMT = '#,##,##0.##';
+
+const STYLE_TITLE = {
+  font: { name: 'Calibri', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+  fill: { fgColor: { rgb: '0F2942' } },
+  alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+  border: BORDER_THIN,
+};
+
+function headerStyle(bgHex = '1E3A5F', textHex = 'FFFFFF') {
+  return {
+    font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: textHex } },
+    fill: { fgColor: { rgb: bgHex } },
+    alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    border: BORDER_THIN,
+  };
+}
+
+function dataCellStyle({
+  isEven = false,
+  bold = false,
+  bgHex = null,
+  textHex = '0F172A',
+  numFmt = null,
+} = {}) {
+  const style = {
+    font: { name: 'Calibri', sz: 10, bold, color: { rgb: textHex } },
+    fill: { fgColor: { rgb: bgHex || (isEven ? 'F8FAFC' : 'FFFFFF') } },
+    alignment: { horizontal: 'center', vertical: 'center', wrapText: false },
+    border: BORDER_THIN,
+  };
+  if (numFmt) {
+    style.numFmt = numFmt;
+  }
+  return style;
+}
+
+function totalCellStyle({ numFmt = null } = {}) {
+  const style = {
+    font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: '0F2942' } },
+    fill: { fgColor: { rgb: 'E2E8F0' } },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    border: BORDER_TOTAL,
+  };
+  if (numFmt) {
+    style.numFmt = numFmt;
+  }
+  return style;
+}
+
+function ensureCell(ws, r, c) {
+  const addr = XLSX.utils.encode_cell({ r, c });
+  if (!ws[addr]) {
+    ws[addr] = { t: 's', v: '' };
+  }
+  return ws[addr];
+}
+
+function styleRange(ws, startR, endR, startC, endC, styleObj) {
+  for (let r = startR; r <= endR; r += 1) {
+    for (let c = startC; c <= endC; c += 1) {
+      const cell = ensureCell(ws, r, c);
+      cell.s = styleObj;
+    }
+  }
+}
 
 function csvCell(val) {
   const str = String(val ?? '');
@@ -21,81 +103,133 @@ function downloadBlob(content, filename, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-function buildMatrixSheetData(reportData, matrixRows, visibleClubs) {
+function getNextClubFallback(row, clubNorms) {
+  if (row.nextClub) {
+    return row.nextClub;
+  }
+  const clubs = [...(row.clubs || [])].sort(
+    (a, b) => (Number(a.nbTarget) || 0) - (Number(b.nbTarget) || 0)
+  );
+  if (clubs.length > 0) {
+    const eligible = clubs.filter(
+      (c) =>
+        (Number(row.ytdNb) || 0) >= (Number(c.nbTarget) || 0) &&
+        (Number(row.nop) || 0) >= (Number(c.minNops) || 0)
+    );
+    const highestEligible = eligible.at(-1) || null;
+    if (!highestEligible) {
+      return clubs[0];
+    }
+    if (!highestEligible.qualified) {
+      return highestEligible;
+    }
+    return clubs[clubs.indexOf(highestEligible) + 1] || null;
+  }
+  if (Array.isArray(clubNorms) && clubNorms.length > 0 && row.highestClub === 'NO') {
+    const firstNorm = [...clubNorms].sort(
+      (a, b) => (Number(a.nbTarget) || 0) - (Number(b.nbTarget) || 0)
+    )[0];
+    return {
+      clubName: firstNorm.clubName,
+      nbAchieved: (row.ytdNb || 0) >= firstNorm.nbTarget,
+      nbDelta: Math.min(0, (row.ytdNb || 0) - firstNorm.nbTarget),
+      protectionAchieved: (row.ytdProtection || 0) >= firstNorm.protectionTarget,
+      protectionDelta: Math.min(
+        0,
+        (row.ytdProtection || 0) - firstNorm.protectionTarget
+      ),
+      nopAchieved: (row.nop || 0) >= firstNorm.minNops,
+      nopDelta: Math.min(0, (row.nop || 0) - firstNorm.minNops),
+    };
+  }
+  return null;
+}
+
+export function buildMatrixSheetData(reportData, matrixRows) {
   const titleRow = [
-    `${reportData.fyTitle} - ${reportData.monthFullTitle} (Provisional)`,
+    `${reportData.monthFullTitle} — ${reportData.fyTitle} (Provisional)`,
   ];
 
-  const groupHeader = ['IA NAME', 'IA CODE', 'NOP', 'MTD NB', 'YTD NB', 'YTD PROTECTION'];
-  const subHeader = ['', '', "Policy's", 'PREMIUM', 'PREMIUM', 'PREMIUM'];
-  const targetHeader = ['', '', '', '', '', ''];
+  const groupHeader = [
+    'IA NAME',
+    'IA CODE',
+    'NOP',
+    'YTD NB',
+    'YTD PROTECTION',
+    'CLUB',
+    'REQUIRED / SHORTFALL FOR TARGET CLUB',
+    '',
+    '',
+    '',
+  ];
 
-  visibleClubs.forEach((club) => {
-    groupHeader.push(club.clubName.toUpperCase(), '', '');
-    subHeader.push('NB', 'PROTECTION', 'NOP');
-    targetHeader.push(
-      formatIndianNumber(club.nbTarget),
-      formatIndianNumber(club.protectionTarget),
-      club.minNops
-    );
-  });
+  const subHeader = [
+    '',
+    '',
+    'Policies',
+    'Premium',
+    'Premium',
+    'Present Club',
+    'Target Club',
+    'NB Shortfall',
+    'Protection Shortfall',
+    'Min NOP Shortfall',
+  ];
 
-  groupHeader.push('CLUBS ACHIEVED');
-  subHeader.push('HIGHEST');
-  targetHeader.push('');
-
+  const clubNorms = reportData?.clubNorms || [];
   const dataRows = matrixRows.map((row) => {
-    const clubMap = new Map(row.clubs.map((c) => [c._id, c]));
-    const cells = [
+    const nextClub = getNextClubFallback(row, clubNorms);
+    return [
       row.name,
       row.iaCode,
-      row.nop,
-      row.mtdNb,
-      row.ytdNb,
-      row.ytdProtection,
+      row.nop || 0,
+      row.ytdNb || 0,
+      row.ytdProtection || 0,
+      row.highestClub || 'NO',
+      nextClub
+        ? nextClub.clubName
+        : row.highestClubAchieved
+          ? 'Highest Club Achieved'
+          : 'NO',
+      nextClub ? (nextClub.nbAchieved ? 'Achieved' : nextClub.nbDelta) : 'Achieved',
+      nextClub
+        ? nextClub.protectionAchieved
+          ? 'Achieved'
+          : nextClub.protectionDelta
+        : 'Achieved',
+      nextClub
+        ? nextClub.nopAchieved
+          ? 'Achieved'
+          : nextClub.nopDelta
+        : 'Achieved',
     ];
-
-    visibleClubs.forEach((club) => {
-      const status = clubMap.get(club._id);
-      if (!status) {
-        cells.push('', '', '');
-      } else {
-        cells.push(
-          status.nbAchieved ? 'Achieved' : status.nbDelta,
-          status.protectionAchieved ? 'Achieved' : status.protectionDelta,
-          status.nopAchieved ? 'Achieved' : status.nopDelta
-        );
-      }
-    });
-
-    cells.push(row.highestClub);
-    return cells;
   });
 
   const totals = matrixRows.reduce(
     (acc, r) => ({
-      nop: acc.nop + r.nop,
-      mtdNb: acc.mtdNb + r.mtdNb,
-      ytdNb: acc.ytdNb + r.ytdNb,
-      ytdProtection: acc.ytdProtection + r.ytdProtection,
+      nop: acc.nop + (r.nop || 0),
+      ytdNb: acc.ytdNb + (r.ytdNb || 0),
+      ytdProtection: acc.ytdProtection + (r.ytdProtection || 0),
     }),
-    { nop: 0, mtdNb: 0, ytdNb: 0, ytdProtection: 0 }
+    { nop: 0, ytdNb: 0, ytdProtection: 0 }
   );
 
   const totalRow = [
-    'TOTAL',
+    `TOTAL (${matrixRows.length} LMs)`,
     '',
     totals.nop,
-    totals.mtdNb,
     totals.ytdNb,
     totals.ytdProtection,
+    '',
+    '',
+    '',
+    '',
+    '',
   ];
-  visibleClubs.forEach(() => totalRow.push('', '', ''));
-  totalRow.push('');
 
   return {
-    aoa: [titleRow, groupHeader, subHeader, targetHeader, ...dataRows, totalRow],
-    totalCols: groupHeader.length,
+    aoa: [titleRow, groupHeader, subHeader, ...dataRows, totalRow],
+    totalCols: 10,
   };
 }
 
@@ -118,10 +252,10 @@ function buildPremiumSheetData(reportData, matrixRows) {
     '',
     'No. Policies',
     'Premium (Total)',
-    'Protection (Protection Premium)',
+    'Protection Premium',
     'No. Policies',
     'Premium (Total)',
-    'Protection (Protection Premium)',
+    'Protection Premium',
   ];
 
   const rows = matrixRows.map((row) => [
@@ -190,7 +324,8 @@ function buildPoliciesSheetData(reportData) {
       biz.commissionPercentage !== undefined &&
       biz.commissionPercentage !== null;
     const hasAmt =
-      biz.commissionAmount !== undefined && biz.commissionAmount !== null;
+      biz.commissionAmount !== undefined &&
+      biz.commissionAmount !== null;
     if (hasAmt) {
       totalCommission += Number(biz.commissionAmount) || 0;
     }
@@ -223,72 +358,6 @@ function buildPoliciesSheetData(reportData) {
   return [titleRow, headerRow, ...rows, totalRow];
 }
 
-function appendMatrixSheet(wb, reportData, matrixRows, visibleClubs) {
-  const matrix = buildMatrixSheetData(reportData, matrixRows, visibleClubs);
-  const wsMatrix = XLSX.utils.aoa_to_sheet(matrix.aoa);
-
-  const merges = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, matrix.totalCols - 1) } },
-  ];
-  visibleClubs.forEach((_, idx) => {
-    const startCol = 6 + idx * 3;
-    merges.push({ s: { r: 1, c: startCol }, e: { r: 1, c: startCol + 2 } });
-  });
-  wsMatrix['!merges'] = merges;
-
-  wsMatrix['!cols'] = [
-    { wch: 28 },
-    { wch: 13 },
-    { wch: 8 },
-    { wch: 13 },
-    { wch: 14 },
-    { wch: 15 },
-    ...visibleClubs.flatMap(() => [{ wch: 12 }, { wch: 13 }, { wch: 10 }]),
-    { wch: 18 },
-  ];
-
-  XLSX.utils.book_append_sheet(wb, wsMatrix, 'LM Club Matrix');
-}
-
-function appendPremiumSheet(wb, reportData, matrixRows) {
-  const premiumAoa = buildPremiumSheetData(reportData, matrixRows);
-  const wsPremium = XLSX.utils.aoa_to_sheet(premiumAoa);
-  wsPremium['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
-    { s: { r: 1, c: 2 }, e: { r: 1, c: 4 } },
-    { s: { r: 1, c: 5 }, e: { r: 1, c: 7 } },
-  ];
-  wsPremium['!cols'] = [
-    { wch: 28 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 13 },
-    { wch: 16 },
-    { wch: 18 },
-  ];
-  XLSX.utils.book_append_sheet(wb, wsPremium, 'LM Premium Reports');
-}
-
-function appendPoliciesSheet(wb, reportData) {
-  const policiesAoa = buildPoliciesSheetData(reportData);
-  const wsPolicies = XLSX.utils.aoa_to_sheet(policiesAoa);
-  wsPolicies['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
-  wsPolicies['!cols'] = [
-    { wch: 13 },
-    { wch: 28 },
-    { wch: 26 },
-    { wch: 28 },
-    { wch: 16 },
-    { wch: 11 },
-    { wch: 16 },
-    { wch: 14 },
-    { wch: 14 },
-  ];
-  XLSX.utils.book_append_sheet(wb, wsPolicies, 'Policies Report');
-}
-
 export function buildMbgSheetData(reportData, mbgRowsOverride) {
   const rows = Array.isArray(mbgRowsOverride)
     ? mbgRowsOverride
@@ -297,7 +366,7 @@ export function buildMbgSheetData(reportData, mbgRowsOverride) {
 
   const aoa = [
     [
-      `MBG Qualification Report - FY ${financialYear} (${rows.length} LMs)`,
+      `MBG Qualification Report — FY ${financialYear} (${rows.length} LMs)`,
       '',
       '',
       '',
@@ -349,40 +418,363 @@ export function buildMbgSheetData(reportData, mbgRowsOverride) {
   return aoa;
 }
 
+function appendMatrixSheet(wb, reportData, matrixRows) {
+  const matrix = buildMatrixSheetData(reportData, matrixRows);
+  const ws = XLSX.utils.aoa_to_sheet(matrix.aoa);
+
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+    { s: { r: 1, c: 0 }, e: { r: 2, c: 0 } },
+    { s: { r: 1, c: 1 }, e: { r: 2, c: 1 } },
+    { s: { r: 1, c: 6 }, e: { r: 1, c: 9 } },
+  ];
+
+  ws['!cols'] = [
+    { wch: 28 },
+    { wch: 14 },
+    { wch: 11 },
+    { wch: 15 },
+    { wch: 16 },
+    { wch: 19 },
+    { wch: 19 },
+    { wch: 15 },
+    { wch: 18 },
+    { wch: 16 },
+  ];
+
+  const rowCount = matrix.aoa.length;
+  ws['!rows'] = [
+    { hpt: 28 },
+    { hpt: 22 },
+    { hpt: 22 },
+    ...Array.from({ length: Math.max(0, rowCount - 4) }, () => ({ hpt: 20 })),
+    { hpt: 23 },
+  ];
+
+  styleRange(ws, 0, 0, 0, 9, STYLE_TITLE);
+  styleRange(ws, 1, 2, 0, 4, headerStyle('1E3A5F', 'FFFFFF'));
+  styleRange(ws, 1, 2, 5, 5, headerStyle('0F766E', 'FFFFFF'));
+  styleRange(ws, 1, 1, 6, 9, headerStyle('0D9488', 'FFFFFF'));
+  styleRange(ws, 2, 2, 2, 4, headerStyle('F1F5F9', '0F2942'));
+  styleRange(ws, 2, 2, 5, 9, headerStyle('F1F5F9', '0F2942'));
+
+  for (let r = 3; r < rowCount - 1; r += 1) {
+    const isEven = (r - 3) % 2 === 1;
+    ensureCell(ws, r, 0).s = dataCellStyle({ isEven, bold: true });
+    ensureCell(ws, r, 1).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 2).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_NUM_FMT,
+    });
+    ensureCell(ws, r, 3).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_DEC_FMT,
+    });
+    ensureCell(ws, r, 4).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: INR_DEC_FMT,
+    });
+
+    const presentCell = ensureCell(ws, r, 5);
+    const hasClub = presentCell.v && presentCell.v !== 'NO';
+    presentCell.s = dataCellStyle({
+      isEven,
+      align: 'center',
+      bold: hasClub,
+      bgHex: hasClub ? 'DCFCE7' : null,
+      textHex: hasClub ? '15803D' : '64748B',
+    });
+
+    ensureCell(ws, r, 6).s = dataCellStyle({
+      isEven,
+      align: 'center',
+      bold: true,
+      textHex: '0F2942',
+    });
+
+    for (let c = 7; c <= 9; c += 1) {
+      const cell = ensureCell(ws, r, c);
+      const isAchieved = cell.v === 'Achieved';
+      cell.s = dataCellStyle({
+        isEven,
+        align: isAchieved ? 'center' : 'right',
+        bold: true,
+        bgHex: isAchieved ? 'DCFCE7' : 'FEF2F2',
+        textHex: isAchieved ? '15803D' : 'B91C1C',
+        numFmt: isAchieved ? null : INR_NUM_FMT,
+      });
+    }
+  }
+
+  const totalIdx = rowCount - 1;
+  styleRange(ws, totalIdx, totalIdx, 0, 9, totalCellStyle());
+  ensureCell(ws, totalIdx, 2).s = totalCellStyle({
+    align: 'right',
+    numFmt: INR_NUM_FMT,
+  });
+  ensureCell(ws, totalIdx, 3).s = totalCellStyle({
+    align: 'right',
+    numFmt: INR_DEC_FMT,
+  });
+  ensureCell(ws, totalIdx, 4).s = totalCellStyle({
+    align: 'right',
+    numFmt: INR_DEC_FMT,
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws, 'LM Club Matrix');
+}
+
+function appendPremiumSheet(wb, reportData, matrixRows) {
+  const premiumAoa = buildPremiumSheetData(reportData, matrixRows);
+  const ws = XLSX.utils.aoa_to_sheet(premiumAoa);
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+    { s: { r: 1, c: 0 }, e: { r: 2, c: 0 } },
+    { s: { r: 1, c: 1 }, e: { r: 2, c: 1 } },
+    { s: { r: 1, c: 2 }, e: { r: 1, c: 4 } },
+    { s: { r: 1, c: 5 }, e: { r: 1, c: 7 } },
+  ];
+  ws['!cols'] = [
+    { wch: 28 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 18 },
+    { wch: 20 },
+    { wch: 14 },
+    { wch: 18 },
+    { wch: 20 },
+  ];
+
+  const rowCount = premiumAoa.length;
+  ws['!rows'] = [
+    { hpt: 28 },
+    { hpt: 22 },
+    { hpt: 22 },
+    ...Array.from({ length: Math.max(0, rowCount - 4) }, () => ({ hpt: 20 })),
+    { hpt: 23 },
+  ];
+
+  styleRange(ws, 0, 0, 0, 7, STYLE_TITLE);
+  styleRange(ws, 1, 2, 0, 1, headerStyle('1E3A5F', 'FFFFFF'));
+  styleRange(ws, 1, 1, 2, 4, headerStyle('0D9488', 'FFFFFF'));
+  styleRange(ws, 1, 1, 5, 7, headerStyle('0F2942', 'FFFFFF'));
+  styleRange(ws, 2, 2, 2, 7, headerStyle('F1F5F9', '0F2942'));
+
+  for (let r = 3; r < rowCount - 1; r += 1) {
+    const isEven = (r - 3) % 2 === 1;
+    ensureCell(ws, r, 0).s = dataCellStyle({ isEven, bold: true });
+    ensureCell(ws, r, 1).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 2).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: INR_NUM_FMT,
+    });
+    ensureCell(ws, r, 3).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_DEC_FMT,
+    });
+    ensureCell(ws, r, 4).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: INR_DEC_FMT,
+    });
+    ensureCell(ws, r, 5).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_NUM_FMT,
+    });
+    ensureCell(ws, r, 6).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_DEC_FMT,
+    });
+    ensureCell(ws, r, 7).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: INR_DEC_FMT,
+    });
+  }
+
+  const totalIdx = rowCount - 1;
+  styleRange(ws, totalIdx, totalIdx, 0, 7, totalCellStyle());
+  [2, 5].forEach((c) => {
+    ensureCell(ws, totalIdx, c).s = totalCellStyle({
+      align: 'right',
+      numFmt: INR_NUM_FMT,
+    });
+  });
+  [3, 4, 6, 7].forEach((c) => {
+    ensureCell(ws, totalIdx, c).s = totalCellStyle({
+      align: 'right',
+      numFmt: INR_DEC_FMT,
+    });
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws, 'LM Premium Reports');
+}
+
+function appendPoliciesSheet(wb, reportData) {
+  const policiesAoa = buildPoliciesSheetData(reportData);
+  const ws = XLSX.utils.aoa_to_sheet(policiesAoa);
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+  ws['!cols'] = [
+    { wch: 14 },
+    { wch: 28 },
+    { wch: 26 },
+    { wch: 28 },
+    { wch: 16 },
+    { wch: 12 },
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 15 },
+  ];
+
+  const rowCount = policiesAoa.length;
+  ws['!rows'] = [
+    { hpt: 28 },
+    { hpt: 23 },
+    ...Array.from({ length: Math.max(0, rowCount - 3) }, () => ({ hpt: 20 })),
+    { hpt: 23 },
+  ];
+
+  styleRange(ws, 0, 0, 0, 8, STYLE_TITLE);
+  styleRange(ws, 1, 1, 0, 8, headerStyle('1E3A5F', 'FFFFFF'));
+
+  for (let r = 2; r < rowCount - 1; r += 1) {
+    const isEven = (r - 2) % 2 === 1;
+    ensureCell(ws, r, 0).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 1).s = dataCellStyle({ isEven, bold: true });
+    ensureCell(ws, r, 2).s = dataCellStyle({ isEven });
+    ensureCell(ws, r, 3).s = dataCellStyle({ isEven });
+    ensureCell(ws, r, 4).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_DEC_FMT,
+    });
+    ensureCell(ws, r, 5).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: '0.##',
+    });
+    ensureCell(ws, r, 6).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: INR_DEC_FMT,
+    });
+    ensureCell(ws, r, 7).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 8).s = dataCellStyle({ isEven, align: 'center' });
+  }
+
+  const totalIdx = rowCount - 1;
+  styleRange(ws, totalIdx, totalIdx, 0, 8, totalCellStyle());
+  ensureCell(ws, totalIdx, 4).s = totalCellStyle({
+    align: 'right',
+    numFmt: INR_DEC_FMT,
+  });
+  ensureCell(ws, totalIdx, 6).s = totalCellStyle({
+    align: 'right',
+    numFmt: INR_DEC_FMT,
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Policies Report');
+}
+
 function appendMbgSheet(wb, reportData, mbgRowsOverride) {
   const mbgAoa = buildMbgSheetData(reportData, mbgRowsOverride);
-  const wsMbg = XLSX.utils.aoa_to_sheet(mbgAoa);
-  wsMbg['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 12 } }];
-  wsMbg['!cols'] = [
-    { wch: 7 },
-    { wch: 14 },
-    { wch: 13 },
-    { wch: 28 },
+  const ws = XLSX.utils.aoa_to_sheet(mbgAoa);
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 12 } }];
+  ws['!cols'] = [
+    { wch: 8 },
     { wch: 15 },
-    { wch: 11 },
+    { wch: 14 },
+    { wch: 28 },
+    { wch: 16 },
+    { wch: 12 },
     { wch: 16 },
     { wch: 16 },
+    { wch: 22 },
+    { wch: 22 },
     { wch: 24 },
-    { wch: 24 },
-    { wch: 26 },
     { wch: 32 },
     { wch: 24 },
   ];
-  XLSX.utils.book_append_sheet(wb, wsMbg, 'MBG Qualification');
+
+  const rowCount = mbgAoa.length;
+  ws['!rows'] = [
+    { hpt: 28 },
+    { hpt: 24 },
+    ...Array.from({ length: Math.max(0, rowCount - 2) }, () => ({ hpt: 20 })),
+  ];
+
+  styleRange(ws, 0, 0, 0, 12, STYLE_TITLE);
+  styleRange(ws, 1, 1, 0, 12, headerStyle('1E3A5F', 'FFFFFF'));
+
+  for (let r = 2; r < rowCount; r += 1) {
+    const isEven = (r - 2) % 2 === 1;
+    ensureCell(ws, r, 0).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 1).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 2).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 3).s = dataCellStyle({ isEven, bold: true });
+    ensureCell(ws, r, 4).s = dataCellStyle({ isEven, align: 'center' });
+    ensureCell(ws, r, 5).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      numFmt: INR_NUM_FMT,
+    });
+    ensureCell(ws, r, 6).s = dataCellStyle({
+      isEven,
+      align: 'right',
+      bold: true,
+      numFmt: INR_DEC_FMT,
+    });
+    [7, 8, 9, 10].forEach((c) => {
+      ensureCell(ws, r, c).s = dataCellStyle({
+        isEven,
+        align: 'right',
+        numFmt: INR_NUM_FMT,
+      });
+    });
+
+    const statusCell = ensureCell(ws, r, 12);
+    const qualified = statusCell.v === 'MBG Qualified';
+    ensureCell(ws, r, 11).s = dataCellStyle({
+      isEven,
+      textHex: qualified ? '15803D' : '475569',
+    });
+    statusCell.s = dataCellStyle({
+      isEven,
+      align: 'center',
+      bold: true,
+      bgHex: qualified ? 'DCFCE7' : 'FEF3C7',
+      textHex: qualified ? '15803D' : 'B45309',
+    });
+  }
+
+  XLSX.utils.book_append_sheet(wb, ws, 'MBG Qualification');
 }
 
 export function exportActiveExcel(
   activeTab,
   reportData,
   matrixRows,
-  visibleClubs,
+  _visibleClubs,
   mbgRowsOverride
 ) {
   const wb = XLSX.utils.book_new();
   const safePeriod = reportData.monthKey || reportData.financialYear;
 
   if (activeTab === 'matrix') {
-    appendMatrixSheet(wb, reportData, matrixRows, visibleClubs);
+    appendMatrixSheet(wb, reportData, matrixRows);
     XLSX.writeFile(
       wb,
       `LM_Club_Matrix_${reportData.financialYear}_${safePeriod}.xlsx`
@@ -408,11 +800,11 @@ export function exportActiveExcel(
 export function exportCombinedExcel(
   reportData,
   matrixRows,
-  visibleClubs,
+  _visibleClubs,
   mbgRowsOverride
 ) {
   const wb = XLSX.utils.book_new();
-  appendMatrixSheet(wb, reportData, matrixRows, visibleClubs);
+  appendMatrixSheet(wb, reportData, matrixRows);
   appendPremiumSheet(wb, reportData, matrixRows);
   appendPoliciesSheet(wb, reportData);
   appendMbgSheet(wb, reportData, mbgRowsOverride);
@@ -428,13 +820,13 @@ export function exportActiveCsv(
   activeTab,
   reportData,
   matrixRows,
-  visibleClubs,
+  _visibleClubs,
   mbgRowsOverride
 ) {
   let aoa;
   let suffix;
   if (activeTab === 'matrix') {
-    aoa = buildMatrixSheetData(reportData, matrixRows, visibleClubs).aoa;
+    aoa = buildMatrixSheetData(reportData, matrixRows).aoa;
     suffix = 'LM_Club_Matrix';
   } else if (activeTab === 'premium') {
     aoa = buildPremiumSheetData(reportData, matrixRows);

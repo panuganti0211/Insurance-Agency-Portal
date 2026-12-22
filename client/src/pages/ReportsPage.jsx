@@ -52,7 +52,6 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
 
   const [matrixFilter, setMatrixFilter] = useState('all');
   const [matrixSearch, setMatrixSearch] = useState('');
-  const [clubView, setClubView] = useState('all');
   const [mbgStatusFilter, setMbgStatusFilter] = useState('all');
   const [mbgSearch, setMbgSearch] = useState('');
 
@@ -137,19 +136,7 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
     refreshKey,
   ]);
 
-  const visibleClubs = useMemo(() => {
-    if (!data?.clubNorms) {
-      return [];
-    }
-    if (clubView === 'core3') {
-      const coreNames = new Set(['bsm club', 'dsm club', 'dy.rm club']);
-      const filtered = data.clubNorms.filter((c) =>
-        coreNames.has(c.clubName.toLowerCase())
-      );
-      return filtered.length > 0 ? filtered : data.clubNorms;
-    }
-    return data.clubNorms;
-  }, [data, clubView]);
+  const visibleClubs = useMemo(() => data?.clubNorms || [], [data]);
 
   const filteredMatrixRows = useMemo(() => {
     if (!data?.clubMatrix?.rows) {
@@ -561,18 +548,6 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                 align="right"
                 className="toolbar-custom-select"
               />
-
-              <CustomSelect
-                value={clubView}
-                options={[
-                  { value: 'all', label: 'All Configured Clubs' },
-                  { value: 'core3', label: 'BSM, DSM & Dy.RM Only' },
-                ]}
-                onChange={setClubView}
-                ariaLabel="Club columns"
-                align="right"
-                className="toolbar-custom-select"
-              />
             </div>
           </div>
 
@@ -586,58 +561,51 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                     <small>Policies</small>
                   </th>
                   <th rowSpan={2} className="num-col">
-                    MTD
-                    <small>{data.monthLabel}</small>
+                    YTD NB
+                    <small>Premium</small>
                   </th>
                   <th rowSpan={2} className="num-col">
-                    YTD
-                    <small>NB</small>
+                    YTD PROTECTION
+                    <small>Premium</small>
                   </th>
-                  <th rowSpan={2} className="num-col">
-                    YTD
-                    <small>PROTECTION</small>
+                  <th className="club-group-th">CLUB</th>
+                  <th colSpan={4} className="club-group-th">
+                    REQUIRED / SHORTFALL FOR TARGET CLUB
                   </th>
-                  {visibleClubs.map((club) => (
-                    <th key={club._id} colSpan={3} className="club-group-th">
-                      {club.clubName.toUpperCase()}
-                    </th>
-                  ))}
-                  <th rowSpan={2}>CLUBS ACHIEVED</th>
                 </tr>
                 <tr className="matrix-sub-row">
-                  {visibleClubs.map((club) => (
-                    <React.Fragment key={club._id}>
-                      <th className="num-col">
-                        NB
-                        <small>{formatIndianNumber(club.nbTarget)}</small>
-                      </th>
-                      <th className="num-col">
-                        PROT.
-                        <small>
-                          {formatIndianNumber(club.protectionTarget)}
-                        </small>
-                      </th>
-                      <th className="num-col">
-                        NOP
-                        <small>{club.minNops}</small>
-                      </th>
-                    </React.Fragment>
-                  ))}
+                  <th>
+                    PRESENT CLUB
+                    <small>Achieved</small>
+                  </th>
+                  <th>
+                    TARGET CLUB
+                    <small>Target</small>
+                  </th>
+                  <th className="num-col">
+                    NB
+                    <small>Shortfall</small>
+                  </th>
+                  <th className="num-col">
+                    PROTECTION
+                    <small>Shortfall</small>
+                  </th>
+                  <th className="num-col">
+                    MIN NOP&apos;S
+                    <small>Shortfall</small>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredMatrixRows.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={6 + visibleClubs.length * 3}
-                      className="table-empty"
-                    >
+                    <td colSpan={9} className="table-empty">
                       No LMs match your filter.
                     </td>
                   </tr>
                 ) : (
                   filteredMatrixRows.map((row) => {
-                    const cellMap = new Map(row.clubs.map((c) => [c._id, c]));
+                    const nextClub = row.nextClub || null;
                     return (
                       <tr key={row.lmId}>
                         <td>
@@ -653,61 +621,11 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                           <strong>{row.nop}</strong>
                         </td>
                         <td className="num-col">
-                          {formatIndianNumber(row.mtdNb)}
-                        </td>
-                        <td className="num-col">
                           <strong>{formatIndianNumber(row.ytdNb)}</strong>
                         </td>
                         <td className="num-col">
                           {formatIndianNumber(row.ytdProtection)}
                         </td>
-                        {visibleClubs.map((club) => {
-                          const c = cellMap.get(club._id);
-                          if (!c) {
-                            return (
-                              <React.Fragment key={club._id}>
-                                <td>—</td>
-                                <td>—</td>
-                                <td>—</td>
-                              </React.Fragment>
-                            );
-                          }
-                          return (
-                            <React.Fragment key={club._id}>
-                              <td
-                                className={`num-col ${
-                                  c.nbAchieved
-                                    ? 'cell-achieved'
-                                    : 'cell-shortfall'
-                                }`}
-                              >
-                                {c.nbAchieved
-                                  ? 'Achieved'
-                                  : formatIndianNumber(c.nbDelta)}
-                              </td>
-                              <td
-                                className={`num-col ${
-                                  c.protectionAchieved
-                                    ? 'cell-achieved'
-                                    : 'cell-shortfall'
-                                }`}
-                              >
-                                {c.protectionAchieved
-                                  ? 'Achieved'
-                                  : formatIndianNumber(c.protectionDelta)}
-                              </td>
-                              <td
-                                className={`num-col ${
-                                  c.nopAchieved
-                                    ? 'cell-achieved'
-                                    : 'cell-shortfall'
-                                }`}
-                              >
-                                {c.nopAchieved ? 'Achieved' : c.nopDelta}
-                              </td>
-                            </React.Fragment>
-                          );
-                        })}
                         <td>
                           <span
                             className={`badge ${
@@ -719,6 +637,58 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                             {row.highestClub}
                           </span>
                         </td>
+                        <td>
+                          {nextClub ? (
+                            <div className="matrix-next-club">
+                              <strong>{nextClub.clubName}</strong>
+                              <small>
+                                NB {formatIndianNumber(nextClub.nbTarget)}
+                                {' · '}Prot{' '}
+                                {formatIndianNumber(nextClub.protectionTarget)}
+                                {' · '}NOP {nextClub.minNops}
+                              </small>
+                            </div>
+                          ) : row.highestClubAchieved ? (
+                            <span className="badge badge-green">
+                              Highest Club Achieved
+                            </span>
+                          ) : (
+                            <span className="badge badge-muted">NO</span>
+                          )}
+                        </td>
+                        <td
+                          className={`num-col ${
+                            !nextClub || nextClub.nbAchieved
+                              ? 'cell-achieved'
+                              : 'cell-shortfall'
+                          }`}
+                        >
+                          {!nextClub || nextClub.nbAchieved
+                            ? 'Achieved'
+                            : formatIndianNumber(nextClub.nbDelta)}
+                        </td>
+                        <td
+                          className={`num-col ${
+                            !nextClub || nextClub.protectionAchieved
+                              ? 'cell-achieved'
+                              : 'cell-shortfall'
+                          }`}
+                        >
+                          {!nextClub || nextClub.protectionAchieved
+                            ? 'Achieved'
+                            : formatIndianNumber(nextClub.protectionDelta)}
+                        </td>
+                        <td
+                          className={`num-col ${
+                            !nextClub || nextClub.nopAchieved
+                              ? 'cell-achieved'
+                              : 'cell-shortfall'
+                          }`}
+                        >
+                          {!nextClub || nextClub.nopAchieved
+                            ? 'Achieved'
+                            : nextClub.nopDelta}
+                        </td>
                       </tr>
                     );
                   })
@@ -729,15 +699,12 @@ export default function ReportsPage({ lms, financialYear, refreshKey }) {
                   <td>TOTAL ({filteredMatrixRows.length} LMs)</td>
                   <td className="num-col">{matrixTotals.nop}</td>
                   <td className="num-col">
-                    {formatCurrencyInr(matrixTotals.mtdNb)}
-                  </td>
-                  <td className="num-col">
                     {formatCurrencyInr(matrixTotals.ytdNb)}
                   </td>
                   <td className="num-col">
                     {formatCurrencyInr(matrixTotals.ytdProtection)}
                   </td>
-                  <td colSpan={visibleClubs.length * 3 + 1} />
+                  <td colSpan={5} />
                 </tr>
               </tfoot>
             </table>

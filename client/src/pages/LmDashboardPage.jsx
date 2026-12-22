@@ -223,19 +223,19 @@ export default function LmDashboardPage({
 
         <div className="lm-club-highlights">
           <div className="highlight-box highlight-green">
-            <span>Highest Qualifying Club</span>
+            <span>Present Club</span>
             <strong>
-              {clubTracker.currentClub
-                ? clubTracker.currentClub.clubName
-                : 'Not Qualified Yet'}
+              {clubTracker.currentClub ? clubTracker.currentClub.clubName : 'NO'}
             </strong>
           </div>
           <div className="highlight-box highlight-amber">
-            <span>Next Achievable Club</span>
+            <span>Target Club</span>
             <strong>
               {clubTracker.nextClub
                 ? clubTracker.nextClub.clubName
-                : 'Top Club Achieved'}
+                : clubTracker.highestClubAchieved
+                  ? 'Highest Club Achieved'
+                  : 'None'}
             </strong>
           </div>
         </div>
@@ -306,8 +306,10 @@ export default function LmDashboardPage({
                   <div>
                     <span className="mobile-stat-title">
                       {clubTracker.nextClub
-                        ? `Next Club Target: ${focusClub.clubName}`
-                        : `Highest Qualified: ${focusClub.clubName}`}
+                        ? `Target Club: ${focusClub.clubName}`
+                        : clubTracker.highestClubAchieved
+                          ? `Highest Club Achieved (${focusClub.clubName})`
+                          : focusClub.clubName}
                     </span>
                   </div>
                   <span
@@ -390,7 +392,7 @@ export default function LmDashboardPage({
                           )}
                           {isNext && (
                             <span className="badge badge-amber">
-                              Next Achievable
+                              Target Club
                             </span>
                           )}
                         </div>

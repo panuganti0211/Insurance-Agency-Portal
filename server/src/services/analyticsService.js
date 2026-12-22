@@ -233,7 +233,11 @@ function computePolicyDistribution(businesses) {
 }
 
 function evaluateClubs(metrics, clubNorms) {
-  const clubs = clubNorms.map((norm) => {
+  const sortedNorms = [...clubNorms].sort(
+    (a, b) => (Number(a.nbTarget) || 0) - (Number(b.nbTarget) || 0)
+  );
+
+  const clubs = sortedNorms.map((norm) => {
     const nbTarget = Number(norm.nbTarget) || 0;
     const protectionTarget = Number(norm.protectionTarget) || 0;
     const minNops = Number(norm.minNops) || 0;
@@ -264,8 +268,8 @@ function evaluateClubs(metrics, clubNorms) {
         ? Math.min(100, roundAmount((nopAchieved / minNops) * 100))
         : 100;
 
-    const qualified =
-      remainingNb === 0 && remainingProtection === 0 && remainingNop === 0;
+    const targetEligible = nbAchieved >= nbTarget && nopAchieved >= minNops;
+    const qualified = targetEligible && protectionAchieved >= protectionTarget;
 
     return {
       _id: norm._id,
@@ -282,25 +286,35 @@ function evaluateClubs(metrics, clubNorms) {
       remainingNb,
       remainingProtection,
       remainingNop,
+      targetEligible,
       qualified,
     };
   });
 
-  let currentClub = null;
-  let highestQualifiedIndex = -1;
-  clubs.forEach((club, index) => {
-    if (club.qualified) {
-      currentClub = club;
-      highestQualifiedIndex = index;
-    }
-  });
+  const currentClub = clubs.filter((club) => club.qualified).at(-1) || null;
+  const highestEligibleClub =
+    clubs.filter((club) => club.targetEligible).at(-1) || null;
 
-  const nextClub =
-    clubs.find(
-      (club, index) => index > highestQualifiedIndex && !club.qualified
-    ) || null;
+  let targetClub = null;
+  if (!highestEligibleClub) {
+    targetClub = clubs[0] || null;
+  } else if (!highestEligibleClub.qualified) {
+    targetClub = highestEligibleClub;
+  } else {
+    const index = clubs.indexOf(highestEligibleClub);
+    targetClub = clubs[index + 1] || null;
+  }
 
-  return { clubs, currentClub, nextClub };
+  const highestClubAchieved =
+    clubs.length > 0 && Boolean(clubs[clubs.length - 1]?.qualified);
+
+  return {
+    clubs,
+    currentClub,
+    nextClub: targetClub,
+    targetClub,
+    highestClubAchieved,
+  };
 }
 
 function computePeriodBreakdown(businesses) {
@@ -551,7 +565,10 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
       lmsWithBusiness += 1;
     }
 
-    const { currentClub, nextClub } = evaluateClubs(metrics, clubNorms);
+    const { currentClub, nextClub, highestClubAchieved } = evaluateClubs(
+      metrics,
+      clubNorms
+    );
     if (currentClub) {
       clubCountMap.set(
         currentClub.clubName,
@@ -575,6 +592,7 @@ async function getAgencyDashboardData(userId, requestedFy, requestedMonth) {
       latestBusinessDate: metrics.latestBusinessDate,
       currentClub: currentClub ? currentClub.clubName : null,
       nextClub: nextClub ? nextClub.clubName : null,
+      highestClubAchieved,
       remainingToNextClub: nextClub
         ? {
             nb: nextClub.remainingNb,
@@ -715,7 +733,10 @@ async function getIndividualLmDashboardData(
     accumulateBusiness(metrics, biz);
   }
 
-  const { clubs, currentClub, nextClub } = evaluateClubs(metrics, clubNorms);
+  const { clubs, currentClub, nextClub, highestClubAchieved } = evaluateClubs(
+    metrics,
+    clubNorms
+  );
   const lmIaCodeMap = new Map(
     lm.iaCode ? [[lm._id.toString(), lm.iaCode]] : []
   );
@@ -761,6 +782,8 @@ async function getIndividualLmDashboardData(
     clubTracker: {
       currentClub,
       nextClub,
+      targetClub: nextClub,
+      highestClubAchieved,
       clubs,
     },
     mbg: {
@@ -941,7 +964,10 @@ async function getReportsData(userId, options = {}) {
     totals.ytdNonPar = roundAmount(totals.ytdNonPar + ytd.nonParBusiness);
     totals.ytdPar = roundAmount(totals.ytdPar + ytd.parBusiness);
 
-    const { clubs, currentClub } = evaluateClubs(ytd, clubNorms);
+    const { clubs, currentClub, nextClub, highestClubAchieved } = evaluateClubs(
+      ytd,
+      clubNorms
+    );
 
     const clubCells = clubs.map((club) => ({
       _id: club._id,
@@ -956,6 +982,7 @@ async function getReportsData(userId, options = {}) {
         club.remainingProtection === 0 ? 0 : -club.remainingProtection,
       nopAchieved: club.remainingNop === 0,
       nopDelta: club.remainingNop === 0 ? 0 : -club.remainingNop,
+      targetEligible: club.targetEligible,
       qualified: club.qualified,
     }));
 
@@ -975,6 +1002,24 @@ async function getReportsData(userId, options = {}) {
       ytdPar: ytd.parBusiness,
       clubs: clubCells,
       highestClub: currentClub ? currentClub.clubName : 'NO',
+      highestClubAchieved,
+      nextClub: nextClub
+        ? {
+            clubName: nextClub.clubName,
+            nbTarget: nextClub.nbTarget,
+            protectionTarget: nextClub.protectionTarget,
+            minNops: nextClub.minNops,
+            nbAchieved: nextClub.remainingNb === 0,
+            nbDelta: nextClub.remainingNb === 0 ? 0 : -nextClub.remainingNb,
+            protectionAchieved: nextClub.remainingProtection === 0,
+            protectionDelta:
+              nextClub.remainingProtection === 0
+                ? 0
+                : -nextClub.remainingProtection,
+            nopAchieved: nextClub.remainingNop === 0,
+            nopDelta: nextClub.remainingNop === 0 ? 0 : -nextClub.remainingNop,
+          }
+        : null,
     };
   });
 

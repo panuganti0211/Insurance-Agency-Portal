@@ -820,7 +820,7 @@ export default function AgencyDashboardPage({
                     className="sort-btn"
                     onClick={() => handleSort('currentClub')}
                   >
-                    Current Club{' '}
+                    Present Club{' '}
                     <SortIcon
                       active={sortBy === 'currentClub'}
                       direction={sortDir}
@@ -833,7 +833,7 @@ export default function AgencyDashboardPage({
                     className="sort-btn"
                     onClick={() => handleSort('nextClub')}
                   >
-                    Next Club{' '}
+                    Target Club{' '}
                     <SortIcon
                       active={sortBy === 'nextClub'}
                       direction={sortDir}
@@ -882,8 +882,12 @@ export default function AgencyDashboardPage({
                     <td>
                       {lm.nextClub ? (
                         <span className="badge badge-amber">{lm.nextClub}</span>
+                      ) : lm.highestClubAchieved ? (
+                        <span className="badge badge-green">
+                          Highest Club Achieved
+                        </span>
                       ) : (
-                        <span className="badge badge-green">Top Achieved</span>
+                        <span className="badge badge-muted">NO</span>
                       )}
                     </td>
                     <td

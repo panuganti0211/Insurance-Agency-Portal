@@ -4150,6 +4150,39 @@ button:disabled {
   font-size: 0.82rem;
 }
 
+.matrix-next-club {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.matrix-next-club strong {
+  color: var(--navy);
+  font-size: 0.84rem;
+}
+
+.matrix-next-club small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* Center all web report cells horizontally and vertically */
+.report-sheet table th,
+.report-sheet table td,
+.report-sheet .num-col,
+.report-sheet .matrix-group-row th:first-child {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+
+.report-sheet .matrix-lm-link {
+  align-items: center;
+  text-align: center;
+}
+
 /* MbgListsModal */
 .modal-card.modal-wide.mbg-list-modal {
   max-width: min(1240px, 95vw);
